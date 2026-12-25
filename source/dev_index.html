@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ward Runner: Hospital Shift</title>
+<link rel="stylesheet" href="css/ward_runner_styles.css">
+</head>
+<body class="on-title">
+<div id="app">
+  <header id="hud" class="hidden">
+    <div class="chip" id="hudFloor"></div>
+    <div class="chip" id="hudScore"></div>
+    <div class="chip" id="hudCare"></div>
+    <div class="chip" id="hudTasks"></div>
+    <div class="chip" id="hudHands"></div>
+    <div class="chip" id="hudCarry"></div>
+    <div class="chip" id="hudKit"></div>
+    <button class="hud-btn" id="btnMusic" title="Music on/off (M)">♪</button>
+    <button class="hud-btn" id="btnSfx" title="Sound effects on/off (N)">🔊</button>
+    <button class="hud-btn" id="btnPause" title="Pause (P)">⏸</button>
+  </header>
+  <div id="stage">
+    <canvas id="game" width="336" height="208" aria-label="Ward Runner game screen"></canvas>
+    <div id="banner"></div>
+    <div id="overlay" class="hidden"></div>
+  </div>
+  <div id="bottom">
+    <div id="ticker" aria-live="polite"></div>
+    <div id="coach"></div>
+  </div>
+  <div id="touch">
+    <div class="dpad">
+      <span></span><button data-dir="up" aria-label="up">▲</button><span></span>
+      <button data-dir="left" aria-label="left">◀</button><span></span><button data-dir="right" aria-label="right">▶</button>
+      <span></span><button data-dir="down" aria-label="down">▼</button><span></span>
+    </div>
+    <div class="tbtns">
+      <button class="tbtn small" id="tPause" aria-label="pause">⏸</button>
+      <button class="tbtn" id="tFog" aria-label="fogger">FOG</button>
+    </div>
+  </div>
+</div>
+<script src="js/01_palette_font.js"></script>
+<script src="js/02_sprites.js"></script>
+<script src="js/03_chiptune_audio.js"></script>
+<script src="js/04_hospital_floors.js"></script>
+<script src="js/05_game_engine.js"></script>
+<script src="js/06_render.js"></script>
+<script src="js/07_ui_input.js"></script>
+</body>
+</html>

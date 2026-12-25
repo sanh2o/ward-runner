@@ -1,0 +1,2922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ward Runner: Hospital Shift</title>
+<style>
+/* ward_runner_styles.css */
+/* =========================================================================
+   WARD RUNNER · styles — clear sans-serif text, retro framing, high contrast
+   ========================================================================= */
+:root {
+  --bg: #0b1220; --panel: #111a2e; --panel2: #18233d; --line: #26355a;
+  --ink: #eef4ff; --muted: #9fb0cc; --teal: #2ec4b6; --teal-d: #0f766e;
+  --red: #ef4444; --amber: #f5b301; --green: #22c55e; --blue: #60a5fa; --purple: #a855f7;
+  --stage-w: 1008px; --sc: 3;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; color: var(--ink);
+  background: radial-gradient(1200px 700px at 50% -10%, #17305a 0%, #0b1220 60%) fixed, var(--bg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased; overflow: hidden;
+}
+#app { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 12px; height: 100%; }
+
+/* ---------------- HUD ---------------- */
+#hud { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; width: auto; max-width: 100%; }
+#hud.hidden { visibility: hidden; }
+.chip {
+  background: var(--panel); border: 2px solid var(--line); border-radius: 8px;
+  padding: 4px 9px; font-size: 13.5px; font-weight: 600; white-space: nowrap; line-height: 1.3;
+}
+.chip .k { color: var(--muted); font-weight: 800; font-size: 10px; letter-spacing: .08em; margin-right: 6px; }
+.hearts { color: #ff5d6c; letter-spacing: 2px; font-size: 15px; }
+.dim { opacity: .25; }
+.good { color: #4ade80; } .warn { color: #fbbf24; } .bad { color: #f87171; } .good-blue { color: #93c5fd; } .muted { color: var(--muted); font-weight: 500; }
+.hud-btn {
+  background: var(--panel2); color: var(--ink); border: 2px solid var(--line); border-radius: 8px;
+  font-size: 15px; padding: 4px 10px; cursor: pointer;
+}
+.hud-btn.off { opacity: .4; text-decoration: line-through; }
+
+/* ---------------- STAGE ---------------- */
+#stage {
+  position: relative; flex: none; border-radius: 6px; margin: 8px 0 2px;
+  box-shadow: 0 0 0 4px #0b1220, 0 0 0 8px var(--teal), 0 0 0 12px #0b1220, 0 18px 50px rgba(0,0,0,.6);
+  transition: box-shadow .15s;
+}
+#stage.hurt { box-shadow: 0 0 0 4px #0b1220, 0 0 0 8px var(--red), 0 0 0 12px #0b1220, 0 0 40px rgba(239,68,68,.7); }
+canvas#game { display: block; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 4px; }
+
+#banner {
+  position: absolute; left: 0; right: 0; top: 40%; text-align: center; pointer-events: none;
+  font: 900 calc(10px * var(--sc)) / 1.1 "Courier New", Menlo, Consolas, monospace; letter-spacing: .08em;
+  opacity: 0; transform: scale(.9); transition: opacity .2s, transform .2s;
+  text-shadow: 3px 3px 0 #0b1220, -2px -2px 0 #0b1220, 2px -2px 0 #0b1220, -2px 2px 0 #0b1220;
+}
+#banner.show { opacity: 1; transform: scale(1); }
+#banner.red { color: #ff6b6b; } #banner.green { color: #86efac; } #banner.teal { color: #7ee8d8; }
+
+/* ---------------- OVERLAYS ---------------- */
+#overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14px; }
+#overlay.hidden { display: none; }
+.panel {
+  background: rgba(12, 19, 36, .95); border: 3px solid var(--teal); border-radius: 12px;
+  padding: 18px 24px; width: 100%; max-width: 900px; max-height: 100%; overflow: auto;
+  box-shadow: 0 0 0 3px #0b1220, 8px 8px 0 rgba(0,0,0,.45);
+  font-size: 15px; line-height: 1.45;
+}
+.panel.narrow { max-width: 560px; text-align: center; }
+.panel.title-panel { align-self: flex-end; max-width: 760px; background: rgba(12,19,36,.92); }
+.retro { font-family: "Courier New", Menlo, Consolas, monospace; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.panel h2 { margin: 2px 0 10px; font-size: 22px; color: #7ee8d8; }
+.panel h2.big-title { font-size: 28px; }
+.panel h3 { margin: 12px 0 6px; font-size: 15px; color: #fde68a; letter-spacing: .02em; }
+.panel ul { margin: 4px 0; padding-left: 20px; }
+.panel li { margin: 3px 0; }
+.eyebrow { color: var(--muted); font-size: 12.5px; }
+.lead { color: #d8e3f7; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.tip { background: #10243a; border: 2px solid #1f4a6e; border-radius: 10px; padding: 8px 14px; }
+.tip h3 { color: #7dd3fc; }
+.sbar p { margin: 6px 0; }
+.stars { color: #fde047; margin-left: 10px; letter-spacing: 3px; }
+kbd { background: #1e293b; border: 1px solid #475569; border-bottom-width: 3px; border-radius: 5px; padding: 1px 6px; font-size: 13px; font-family: inherit; }
+
+table.kpi { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+table.kpi th { text-align: left; color: var(--muted); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+table.kpi td, table.kpi th { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.kpi td:last-child { text-align: right; white-space: nowrap; }
+
+.btn {
+  font: 700 15px/1.1 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  padding: 10px 16px; border-radius: 9px; border: 2px solid #3b4f7a; background: #1a2744; color: var(--ink); cursor: pointer;
+}
+.btn:hover { border-color: #7ee8d8; }
+.btn.primary { background: var(--teal); color: #052824; border-color: #9af1e4; box-shadow: 0 4px 0 var(--teal-d); }
+.btn.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--teal-d); }
+.btn.big { font-size: 17px; padding: 12px 22px; }
+.btn.sel { padding: 6px 10px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.menu-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+.title-menu .menu-row { display: grid; grid-template-columns: 70px auto minmax(150px, auto) auto 1fr; gap: 8px; align-items: center; margin: 6px 0; }
+.title-menu .lbl { color: var(--muted); font-weight: 800; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+.title-menu .val { font-weight: 800; font-size: 16px; text-align: center; }
+.title-menu .desc { color: #c9d6ee; font-size: 13.5px; }
+.keys { margin-top: 10px; color: var(--muted); font-size: 12.5px; text-align: center; }
+.best { margin-top: 6px; color: #fde68a; font-size: 13px; text-align: center; }
+
+/* ---------------- BOTTOM: messages + coach ---------------- */
+#bottom { display: grid; grid-template-columns: 1.15fr 1fr; gap: 8px; width: var(--stage-w); max-width: 100%; min-height: 62px; margin-top: 6px; }
+#ticker { background: var(--panel); border-radius: 8px; padding: 6px 12px; font-size: 14.5px; line-height: 1.35; overflow: hidden; }
+#ticker .line { border-left: 5px solid var(--teal); padding-left: 8px; margin: 2px 0; }
+#ticker .line.old { opacity: .5; font-size: 13px; }
+.msg-good { border-left-color: var(--green) !important; } .msg-warn { border-left-color: var(--amber) !important; }
+.msg-bad { border-left-color: var(--red) !important; color: #fecaca; } .msg-info { border-left-color: var(--blue) !important; }
+#coach {
+  background: #fff8db; color: #3a2c00; border: 3px solid var(--amber); border-radius: 8px; padding: 6px 10px;
+  font-size: 14.5px; font-weight: 600; line-height: 1.35; opacity: 0; transition: opacity .25s;
+}
+#coach.show { opacity: 1; }
+.coach-tag { background: var(--amber); color: #2b1d00; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 900; letter-spacing: .08em; margin-right: 4px; }
+body.on-title #bottom { visibility: hidden; }
+
+/* ---------------- TOUCH ---------------- */
+#touch { display: none; }
+body.touch #touch {
+  display: flex; position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  justify-content: space-between; align-items: flex-end; pointer-events: none;
+}
+body.touch #touch > * { pointer-events: auto; }
+.tbtns { display: flex; gap: 12px; align-items: flex-end; }
+.tbtn.small { width: 56px; height: 56px; font-size: 18px; }
+body.touch #app { gap: 4px; padding: 4px 6px; }
+body.touch .chip { font-size: 11px; padding: 2px 6px; border-width: 1px; }
+body.touch .chip .k { font-size: 8.5px; margin-right: 4px; }
+body.touch #hudKit, body.touch #btnPause { display: none; }
+body.touch .hud-btn { font-size: 12px; padding: 2px 7px; }
+body.touch #bottom { grid-template-columns: 1fr; min-height: 0; gap: 4px; margin-top: 4px; }
+body.touch #ticker { font-size: 12px; padding: 3px 8px; }
+body.touch #ticker .line.old { display: none; }
+body.touch #coach { font-size: 12px; padding: 3px 8px; border-width: 2px; }
+body.touch #coach:not(.show) { display: none; }
+body.touch .panel { padding: 10px 14px; font-size: 13px; }
+body.touch .panel h2.big-title { font-size: 20px; }
+.dpad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 44px); gap: 4px; }
+.dpad button, .tbtn {
+  background: #1a2744; border: 2px solid #3b4f7a; color: var(--ink); border-radius: 10px; font-size: 20px; touch-action: none; user-select: none;
+}
+.dpad button.on { background: var(--teal); color: #052824; }
+.tbtn { width: 84px; height: 84px; border-radius: 50%; font-weight: 900; font-size: 15px; }
+#tFog { background: #0e7490; border-color: #67e8f9; }
+
+@media (max-width: 820px) {
+  .grid2 { grid-template-columns: 1fr; }
+  #bottom { grid-template-columns: 1fr; }
+  .title-menu .menu-row { grid-template-columns: 60px auto 1fr auto; }
+  .title-menu .desc { grid-column: 1 / -1; }
+  .chip { font-size: 12.5px; padding: 4px 8px; }
+}
+
+</style>
+</head>
+<body class="on-title">
+<div id="app">
+  <header id="hud" class="hidden">
+    <div class="chip" id="hudFloor"></div>
+    <div class="chip" id="hudScore"></div>
+    <div class="chip" id="hudCare"></div>
+    <div class="chip" id="hudTasks"></div>
+    <div class="chip" id="hudHands"></div>
+    <div class="chip" id="hudCarry"></div>
+    <div class="chip" id="hudKit"></div>
+    <button class="hud-btn" id="btnMusic" title="Music on/off (M)">♪</button>
+    <button class="hud-btn" id="btnSfx" title="Sound effects on/off (N)">🔊</button>
+    <button class="hud-btn" id="btnPause" title="Pause (P)">⏸</button>
+  </header>
+  <div id="stage">
+    <canvas id="game" width="336" height="208" aria-label="Ward Runner game screen"></canvas>
+    <div id="banner"></div>
+    <div id="overlay" class="hidden"></div>
+  </div>
+  <div id="bottom">
+    <div id="ticker" aria-live="polite"></div>
+    <div id="coach"></div>
+  </div>
+  <div id="touch">
+    <div class="dpad">
+      <span></span><button data-dir="up" aria-label="up">▲</button><span></span>
+      <button data-dir="left" aria-label="left">◀</button><span></span><button data-dir="right" aria-label="right">▶</button>
+      <span></span><button data-dir="down" aria-label="down">▼</button><span></span>
+    </div>
+    <div class="tbtns">
+      <button class="tbtn small" id="tPause" aria-label="pause">⏸</button>
+      <button class="tbtn" id="tFog" aria-label="fogger">FOG</button>
+    </div>
+  </div>
+</div>
+<script>
+/* 01_palette_font.js */
+/* =========================================================================
+   WARD RUNNER · 01 · Palette, constants and the 3x5 pixel font
+   Every other module hangs off the global WR namespace.
+   ========================================================================= */
+'use strict';
+window.WR = window.WR || {};
+
+(function (WR) {
+  WR.VERSION = '1.0.1';
+  WR.TILE = 16;          // pixels per tile (internal resolution)
+  WR.COLS = 21;          // map width in tiles
+  WR.ROWS = 13;          // map height in tiles
+  WR.W = WR.TILE * WR.COLS;   // 336 px
+  WR.H = WR.TILE * WR.ROWS;   // 208 px
+
+  // One-letter palette keys used by the pixel-art sprites (02_sprites.js)
+  WR.PAL = {
+    k: '#1a1c2c',  // outline
+    w: '#f4f4f4',  // white
+    W: '#c2c8d0',  // light grey
+    e: '#94a3b8',  // grey
+    E: '#566c86',  // dark grey
+    s: '#f5c6a5',  // skin
+    x: '#f5c6a5',  // hands (turn green when contaminated)
+    S: '#d9966b',  // skin shade
+    h: '#5d3a1a',  // hair
+    t: '#2ec4b6',  // scrubs teal
+    T: '#1b8a80',  // scrubs dark teal
+    r: '#e43b44',  // red
+    R: '#a22633',  // dark red
+    b: '#3b82f6',  // blue
+    B: '#9bd3ff',  // light blue
+    g: '#6dd36b',  // germ green
+    G: '#2f8f46',  // dark green
+    y: '#ffcd4a',  // yellow
+    Y: '#e09a1a',  // dark yellow
+    o: '#ff8c3a',  // orange
+    p: '#b06ad8',  // purple
+    P: '#6e3aa8',  // dark purple
+    n: '#8a5a3b',  // coffee / wood
+    N: '#5c3a24',  // dark wood
+    m: '#ff7eb6',  // pink
+    M: '#c2457e',  // dark pink
+    c: '#6ee7f9',  // disinfectant cyan
+    C: '#e0fbff'   // pale cyan
+  };
+
+  // Acuity (triage) colours — shared by renderer and HUD
+  WR.ACUITY = {
+    green:  { label: 'Routine', color: '#22c55e', dur: 80, pts: 100 },
+    yellow: { label: 'Urgent',  color: '#f5b301', dur: 58, pts: 150 },
+    red:    { label: 'Critical', color: '#ef4444', dur: 38, pts: 250 }
+  };
+
+  // ------------------------------------------------------------------
+  // 3x5 bitmap font (classic arcade style) — used for in-canvas labels
+  // ------------------------------------------------------------------
+  WR.FONT = {
+    A: ['.#.', '#.#', '###', '#.#', '#.#'], B: ['##.', '#.#', '##.', '#.#', '##.'],
+    C: ['.##', '#..', '#..', '#..', '.##'], D: ['##.', '#.#', '#.#', '#.#', '##.'],
+    E: ['###', '#..', '##.', '#..', '###'], F: ['###', '#..', '##.', '#..', '#..'],
+    G: ['.##', '#..', '#.#', '#.#', '.##'], H: ['#.#', '#.#', '###', '#.#', '#.#'],
+    I: ['###', '.#.', '.#.', '.#.', '###'], J: ['..#', '..#', '..#', '#.#', '.#.'],
+    K: ['#.#', '#.#', '##.', '#.#', '#.#'], L: ['#..', '#..', '#..', '#..', '###'],
+    M: ['#.#', '###', '###', '#.#', '#.#'], N: ['##.', '#.#', '#.#', '#.#', '#.#'],
+    O: ['.#.', '#.#', '#.#', '#.#', '.#.'], P: ['##.', '#.#', '##.', '#..', '#..'],
+    Q: ['.#.', '#.#', '#.#', '##.', '.##'], R: ['##.', '#.#', '##.', '#.#', '#.#'],
+    S: ['.##', '#..', '.#.', '..#', '##.'], T: ['###', '.#.', '.#.', '.#.', '.#.'],
+    U: ['#.#', '#.#', '#.#', '#.#', '###'], V: ['#.#', '#.#', '#.#', '#.#', '.#.'],
+    W: ['#.#', '#.#', '###', '###', '#.#'], X: ['#.#', '#.#', '.#.', '#.#', '#.#'],
+    Y: ['#.#', '#.#', '.#.', '.#.', '.#.'], Z: ['###', '..#', '.#.', '#..', '###'],
+    '0': ['###', '#.#', '#.#', '#.#', '###'], '1': ['.#.', '##.', '.#.', '.#.', '###'],
+    '2': ['##.', '..#', '.#.', '#..', '###'], '3': ['##.', '..#', '.#.', '..#', '##.'],
+    '4': ['#.#', '#.#', '###', '..#', '..#'], '5': ['###', '#..', '##.', '..#', '##.'],
+    '6': ['.##', '#..', '###', '#.#', '###'], '7': ['###', '..#', '.#.', '.#.', '.#.'],
+    '8': ['###', '#.#', '###', '#.#', '###'], '9': ['###', '#.#', '###', '..#', '##.'],
+    '+': ['...', '.#.', '###', '.#.', '...'], '-': ['...', '...', '###', '...', '...'],
+    '!': ['.#.', '.#.', '.#.', '...', '.#.'], '?': ['##.', '..#', '.#.', '...', '.#.'],
+    '.': ['...', '...', '...', '...', '.#.'], ':': ['...', '.#.', '...', '.#.', '...'],
+    '/': ['..#', '..#', '.#.', '#..', '#..'], ' ': ['...', '...', '...', '...', '...'],
+    '>': ['#..', '.#.', '..#', '.#.', '#..'], '<': ['..#', '.#.', '#..', '.#.', '..#'],
+    '%': ['#.#', '..#', '.#.', '#..', '#.#'], "'": ['.#.', '.#.', '...', '...', '...']
+  };
+
+  // 5x7 font for the big title logo
+  WR.FONT57 = {
+    W: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'],
+    A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+    R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+    D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+    U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+    N: ['#...#', '#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#'],
+    E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+    H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+    O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+    S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+    P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+    I: ['.###.', '..#..', '..#..', '..#..', '..#..', '..#..', '.###.'],
+    T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+    L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+    F: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
+    ' ': ['.....', '.....', '.....', '.....', '.....', '.....', '.....']
+  };
+  WR.bigW = (str, scale) => String(str).length * 6 * scale - scale;
+  WR.drawBig = function (ctx, str, x, y, color, scale, shadow) {
+    str = String(str).toUpperCase();
+    const passes = shadow ? [[shadow, scale], [color, 0]] : [[color, 0]];
+    for (const [col, off] of passes) {
+      ctx.fillStyle = col;
+      let cx = x;
+      for (const ch of str) {
+        const g = WR.FONT57[ch] || WR.FONT57[' '];
+        for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) {
+          if (g[r][c] === '#') ctx.fillRect(cx + c * scale + off, y + r * scale + off, scale, scale);
+        }
+        cx += 6 * scale;
+      }
+    }
+  };
+
+  WR.textW = function (str, scale) { scale = scale || 1; return String(str).length * 4 * scale - scale; };
+
+  /** Draw text with the 3x5 font. Optional 1-step drop shadow. */
+  WR.drawText = function (ctx, str, x, y, color, scale, shadow) {
+    scale = scale || 1;
+    str = String(str).toUpperCase();
+    x = Math.round(x); y = Math.round(y);
+    const passes = shadow ? [[shadow, scale], [color, 0]] : [[color, 0]];
+    for (const [col, off] of passes) {
+      ctx.fillStyle = col;
+      let cx = x;
+      for (const ch of str) {
+        const g = WR.FONT[ch] || WR.FONT['?'];
+        for (let r = 0; r < 5; r++) {
+          for (let c = 0; c < 3; c++) {
+            if (g[r][c] === '#') ctx.fillRect(cx + c * scale + off, y + r * scale + off, scale, scale);
+          }
+        }
+        cx += 4 * scale;
+      }
+    }
+  };
+
+  // Small helpers used everywhere
+  WR.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  WR.rand = (a, b) => a + Math.random() * (b - a);
+  WR.pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  WR.hash = (x, y, s) => {            // deterministic per-tile noise 0..1
+    let h = (x * 374761393 + y * 668265263 + (s || 0) * 982451653) | 0;
+    h = (h ^ (h >>> 13)) * 1274126177 | 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  };
+})(window.WR);
+
+</script>
+<script>
+/* 02_sprites.js */
+/* =========================================================================
+   WARD RUNNER · 02 · Pixel-art sprites and tile painters
+   Sprites are written as text grids (one character = one pixel, see WR.PAL).
+   Half-width grids (8 chars) are mirrored into symmetric 16px sprites.
+   ========================================================================= */
+'use strict';
+(function (WR) {
+  const P = WR.PAL;
+
+  const mirror = (rows) => rows.map((r) => r + r.split('').reverse().join(''));
+  const withRows = (base, over) => base.map((r, i) => (over[i] !== undefined ? over[i] : r));
+
+  /** Bake a text grid into a small canvas. `swap` remaps palette keys or hex colours. */
+  function bake(rows, swap) {
+    const h = rows.length;
+    const w = Math.max.apply(null, rows.map((r) => r.length));
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const c = cv.getContext('2d');
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        let ch = row[x];
+        if (ch === '.' || ch === ' ') continue;
+        if (swap && swap[ch]) ch = swap[ch];
+        c.fillStyle = P[ch] || ch;
+        c.fillRect(x, y, 1, 1);
+      }
+    });
+    return cv;
+  }
+  function flipH(src) {
+    const cv = document.createElement('canvas');
+    cv.width = src.width; cv.height = src.height;
+    const c = cv.getContext('2d');
+    c.translate(src.width, 0); c.scale(-1, 1); c.drawImage(src, 0, 0);
+    return cv;
+  }
+
+  // ---------------------------------------------------------------- NURSE
+  const NURSE_DOWN = mirror([
+    '........', '....kkkk', '...kwwwG', '...kwwGG', '...kwwwG', '..khhhhh',
+    '..khssss', '..khskss', '..khssss', '...ksssR', '...kttss', '..ktttts',
+    '.kxttttt', '..kTTTTT', '..kTTTk.', '..kkkk..'
+  ]);
+  const NURSE_UP = mirror([
+    '........', '....kkkk', '...kwwww', '...kwwww', '...kwwww', '..khhhhh',
+    '..khhhhh', '..khhhhh', '..khhhhh', '...khhhh', '...ktttt', '..kttttt',
+    '.kxttttt', '..kTTTTT', '..kTTTk.', '..kkkk..'
+  ]);
+  const LEGS_A = { 14: '...kTTk..kTTTk..', 15: '...kkk....kkkk..' };
+  const LEGS_B = { 14: '..kTTTk..kTTk...', 15: '..kkkk....kkk...' };
+  const NURSE_SIDE = [
+    '................', '.....kkkkk......', '....kwwwwwk.....', '....kwwGwwk.....',
+    '....kwGGGwk.....', '...khhhhhhk.....', '...khhsssssk....', '...khhssskssk...',
+    '...khsssssssk...', '....kssssRk.....', '.....kttsk......', '....kttttttk....',
+    '....ktttttxk....', '....kTTTTTk.....', '....kTTkTTk.....', '....kkk.kkk.....'
+  ];
+  const SIDE_A = { 14: '...kTTk.kTTk....', 15: '...kkk..kkk.....' };
+  const SIDE_B = { 14: '.....kTTTk......', 15: '.....kkkk.......' };
+
+  // ---------------------------------------------------------------- GERM
+  const GERM_A = mirror([
+    '........', '...G....', '....Gkkk', '....kggg', '...kgggg', '.G.kgggg',
+    '..kgwwgg', '..kgwkgg', '..kggggg', '..kggkRR', '..kGgggg', '.G.kGGgg',
+    '....kGGG', '....Gkkk', '...G....', '........'
+  ]);
+  const GERM_B = mirror([
+    '........', '....G...', '.....kkk', '...Gkggg', '...kgggg', 'G..kgggg',
+    '..kgwwgg', '..kgkwgg', '..kggggg', '..kggkRR', '..kGgggg', 'G..kGGgg',
+    '...GkGGG', '.....kkk', '....G...', '........'
+  ]);
+
+  // ---------------------------------------------------------------- FOGGER
+  const FOGGER = mirror([
+    '........', '........', '......kk', '......kE', '.....kkk', '....kWWW',
+    '....kkkk', '...kwwww', '...kbbbb', '...kbbbw', '...kbbww', '...kbbbw',
+    '...kbbbb', '...kwwww', '....kkkk', '........'
+  ]);
+
+  // ---------------------------------------------------------------- BEDS
+  const BED_OCC = [
+    '..kkkkkkkkkkkk..', '..kEEEEEEEEEEk..', '..kWwwwwwwwwWk..',
+    '..kww' + 'kkkkkk' + 'wwk..', '..kwk' + 'hhhhhh' + 'kwk..',
+    '..kwk' + 'skssks' + 'kwk..', '..kwk' + 'SssssS' + 'kwk..',
+    '..kbb' + 'kkkkkk' + 'bbk..', '..kBBBBBBBBBBk..', '..kbbbbbbbbbbk..',
+    '..kbsbbbbbbsbk..', '..kbbbbbbbbbbk..', '..kbbbbbbbbbbk..', '..kBbbbbbbbbBk..',
+    '..kEEEEEEEEEEk..', '..kk........kk..'
+  ];
+  const BED_EMPTY = withRows(BED_OCC, {
+    3: '..kwwwwwwwwwwk..', 4: '..kwwwwwwwwwwk..', 5: '..kWwwwwwwwwWk..',
+    6: '..kwwwwwwwwwwk..', 7: '..kwwwwwwwwwwk..', 8: '..kwwwwwwwwwwk..',
+    9: '..kwwwwwwwwwwk..', 10: '..kBBBBBBBBBBk..'
+  });
+
+  // ---------------------------------------------------------------- ICONS 8x8
+  const ICON_ROWS = {
+    meds:     ['........', '........', '.kkkkkk.', 'krrrwwwk', 'kRrrwWwk', '.kkkkkk.', '........', '........'],
+    iv:       ['..kkkk..', '.kBBBBk.', '.kBwBBk.', '.kBBBBk.', '.kbbbbk.', '..kkkk..', '...kk...', '...bb...'],
+    dressing: ['........', '.kkkkkk.', 'kwwwwwwk', 'kwwmmwwk', 'kwwmmwwk', 'kwwwwwwk', '.kkkkkk.', '........'],
+    oxygen:   ['...kk...', '..kEEk..', '..kggk..', '.kgggGk.', '.kgwgGk.', '.kgggGk.', '.kgggGk.', '..kkkk..'],
+    tube:     ['..kkkk..', '..kwwk..', '..kwwk..', '..kppk..', '..kppk..', '..kppk..', '...kk...', '........'],
+    heart:    ['.kk..kk.', 'krrkkrrk', 'krrrryrk', 'krrryrrk', '.krryrk.', '..krrk..', '...kk...', '........'],
+    drop:     ['...kk...', '..kBBk..', '.kBBBBk.', '.kBwBBk.', '.kBBBbk.', '..kbbk..', '...kk...', '........'],
+    coffee:   ['..o.o...', '...o.o..', '.kkkkk..', '.kwwwkkk', '.kwnwk.k', '.kwwwkkk', '..kkk...', '........'],
+    range:    ['...kk...', '..kyyk..', 'kkkyykkk', 'kyyyyyyk', 'kyyyyyyk', 'kkkyykkk', '..kyyk..', '...kk...'],
+    gloves:   ['.k.k.k..', 'kbkbkbk.', 'kbkbkbk.', 'kbbbbbkk', 'kbbbbbbk', 'kbbbbbk.', '.kbbbk..', '..kkk...'],
+    fogmini:  ['...kk...', '..kEEk..', '..kkkk..', '.kwwwwk.', '.kbbwbk.', '.kbwwwk.', '.kwwwwk.', '..kkkk..'],
+    check:    ['........', '......kk', '.....kgk', 'kk..kgk.', 'kgkkgk..', '.kggk...', '..kk....', '........']
+  };
+
+  // Skin / hair choices for patients (diverse ward)
+  WR.SKINS = [['#f5c6a5', '#d9966b'], ['#e3b08a', '#c08458'], ['#c68c5c', '#9c6638'], ['#8d5a3b', '#6b4029'], ['#5e3b24', '#452a19']];
+  WR.HAIRS = ['#2b1d14', '#5d3a1a', '#c9c9c9', '#a0522d', '#1a1a1a', '#d4a017', '#e8e8e8'];
+
+  // ---------------------------------------------------------------- BAKED CACHE
+  const S = {};
+  WR.SPR = S;
+  WR.bakeSprites = function () {
+    const mk = (rows, swap) => bake(rows, swap);
+    S.nurse = {
+      down: [mk(NURSE_DOWN), mk(withRows(NURSE_DOWN, LEGS_A)), mk(NURSE_DOWN), mk(withRows(NURSE_DOWN, LEGS_B))],
+      up: [mk(NURSE_UP), mk(withRows(NURSE_UP, LEGS_A)), mk(NURSE_UP), mk(withRows(NURSE_UP, LEGS_B))],
+      right: [mk(NURSE_SIDE), mk(withRows(NURSE_SIDE, SIDE_A)), mk(NURSE_SIDE), mk(withRows(NURSE_SIDE, SIDE_B))]
+    };
+    S.nurse.left = S.nurse.right.map(flipH);
+    // Contaminated hands: tint skin green on a copy
+    const gSwap = { x: '#4ade3a' };
+    S.nurseGerm = {
+      down: [mk(NURSE_DOWN, gSwap), mk(withRows(NURSE_DOWN, LEGS_A), gSwap), mk(NURSE_DOWN, gSwap), mk(withRows(NURSE_DOWN, LEGS_B), gSwap)],
+      up: [mk(NURSE_UP, gSwap), mk(withRows(NURSE_UP, LEGS_A), gSwap), mk(NURSE_UP, gSwap), mk(withRows(NURSE_UP, LEGS_B), gSwap)],
+      right: [mk(NURSE_SIDE, gSwap), mk(withRows(NURSE_SIDE, SIDE_A), gSwap), mk(NURSE_SIDE, gSwap), mk(withRows(NURSE_SIDE, SIDE_B), gSwap)]
+    };
+    S.nurseGerm.left = S.nurseGerm.right.map(flipH);
+    S.germ = [mk(GERM_A), mk(GERM_B)];
+    S.superbug = [mk(GERM_A, { g: 'p', G: 'P', w: 'y' }), mk(GERM_B, { g: 'p', G: 'P', w: 'y' })];
+    S.fogger = mk(FOGGER);
+    S.icon = {};
+    for (const k in ICON_ROWS) S.icon[k] = mk(ICON_ROWS[k]);
+  };
+  WR.bakeBed = function (occupied, blanket, blanketLight, skin, hair) {
+    const swap = { b: blanket, B: blanketLight };
+    if (occupied) { swap.s = skin[0]; swap.S = skin[1]; swap.h = hair; }
+    return bake(occupied ? BED_OCC : BED_EMPTY, swap);
+  };
+  WR.spriteRows = { NURSE_DOWN, NURSE_UP, NURSE_SIDE, GERM_A, GERM_B, FOGGER, BED_OCC, BED_EMPTY, ICON_ROWS };
+
+  // =================================================================
+  // TILE PAINTERS (procedural) — used by the static-layer baker
+  // =================================================================
+  const OUT = '#3b4556';
+  const TP = {};
+  WR.TilePaint = TP;
+
+  function shadow(c, x, y, w) {
+    c.fillStyle = 'rgba(20,28,45,0.22)';
+    c.fillRect(x + (16 - w) / 2, y + 14, w, 2);
+  }
+
+  TP.corridor = function (c, x, y, tx, ty, th) {
+    c.fillStyle = (tx + ty) % 2 ? th.corr2 : th.corr1;
+    c.fillRect(x, y, 16, 16);
+    // speckles in the linoleum
+    c.fillStyle = 'rgba(60,80,90,0.12)';
+    for (let i = 0; i < 3; i++) {
+      const hx = Math.floor(WR.hash(tx, ty, i) * 15), hy = Math.floor(WR.hash(ty, tx, i + 7) * 15);
+      c.fillRect(x + hx, y + hy, 1, 1);
+    }
+    if (ty === 6) {                       // wayfinding line painted on the floor
+      c.fillStyle = th.stripe;
+      c.fillRect(x, y + 7, 16, 2);
+    }
+  };
+
+  TP.room = function (c, x, y, tx, ty, th) {
+    c.fillStyle = th.room;
+    c.fillRect(x, y, 16, 16);
+    c.fillStyle = th.roomLine;
+    c.fillRect(x + 15, y, 1, 16);
+    c.fillRect(x, y + 15, 16, 1);
+  };
+
+  TP.wall = function (c, x, y, tx, ty, th, isWall, below) {
+    const front = !isWall(tx, ty + 1);
+    c.fillStyle = th.wallTop; c.fillRect(x, y, 16, 16);
+    c.fillStyle = 'rgba(255,255,255,0.6)';                 // bevel highlight (Bomberman block look)
+    if (!isWall(tx, ty - 1)) c.fillRect(x, y + 1, 16, 1);
+    if (!isWall(tx - 1, ty)) c.fillRect(x + 1, y, 1, front ? 10 : 16);
+    c.fillStyle = OUT;
+    if (!isWall(tx - 1, ty)) c.fillRect(x, y, 1, 16);
+    if (!isWall(tx + 1, ty)) c.fillRect(x + 15, y, 1, 16);
+    if (!isWall(tx, ty - 1)) c.fillRect(x, y, 16, 1);
+    if (front) {
+      c.fillStyle = th.wallFront; c.fillRect(x, y + 10, 16, 6);
+      c.fillStyle = OUT; c.fillRect(x, y + 10, 16, 1);
+      c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x, y + 15, 16, 1);
+      if (ty === 0 && tx % 3 === 1) {            // window in the outer wall
+        c.fillStyle = OUT; c.fillRect(x + 2, y + 2, 12, 8);
+        c.fillStyle = '#7cc6f2'; c.fillRect(x + 3, y + 3, 10, 6);
+        c.fillStyle = '#d7f0ff'; c.fillRect(x + 4, y + 4, 3, 1); c.fillRect(x + 4, y + 5, 1, 2);
+        c.fillStyle = OUT; c.fillRect(x + 8, y + 3, 1, 6);
+      }
+      if (below === 'corridor') {                // wall handrail along corridors
+        c.fillStyle = '#c79b5f'; c.fillRect(x, y + 12, 16, 1);
+        c.fillStyle = '#8a6334'; c.fillRect(x, y + 13, 16, 1);
+      }
+    }
+  };
+
+  TP.door = function (c, x, y, tx, ty, th) {
+    TP.room(c, x, y, tx, ty, th);
+    c.fillStyle = OUT; c.fillRect(x, y, 2, 16); c.fillRect(x + 14, y, 2, 16);
+    c.fillStyle = '#b9d7e8'; c.fillRect(x + 2, y, 2, 16); c.fillRect(x + 12, y, 2, 16); // slid-open glass
+    c.fillStyle = '#e9f5fb'; c.fillRect(x + 2, y + 2, 1, 5); c.fillRect(x + 12, y + 2, 1, 5);
+    c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(x + 4, y + 7, 8, 2);
+  };
+
+  // Counter-style station with an icon and a 3x5 label
+  TP.counter = function (c, x, y, accent, iconCv, label, topCol) {
+    shadow(c, x, y, 16);
+    c.fillStyle = OUT; c.fillRect(x + 1, y + 1, 14, 14);
+    c.fillStyle = topCol || '#e2e8f0'; c.fillRect(x + 2, y + 2, 12, 7);
+    c.fillStyle = '#ffffff'; c.fillRect(x + 2, y + 2, 12, 1);
+    c.fillStyle = accent; c.fillRect(x + 2, y + 9, 12, 5);
+    if (iconCv) c.drawImage(iconCv, x + 4, y + 1);
+    if (label) WR.drawText(c, label, x + 8 - WR.textW(label) / 2 + 0.5, y + 9, '#ffffff');
+  };
+
+  TP.station = function (c, x, y, ch) {
+    const I = WR.SPR.icon;
+    switch (ch) {
+      case 'P': TP.counter(c, x, y, '#16a34a', I.meds, 'RX'); break;
+      case 'I': TP.counter(c, x, y, '#2563eb', I.iv, 'IV'); break;
+      case 'W': TP.counter(c, x, y, '#ea7c0c', I.dressing, 'WND'); break;
+      case 'O': TP.counter(c, x, y, '#15803d', I.oxygen, 'O2'); break;
+      case 'L': TP.counter(c, x, y, '#8b3fd9', I.tube, 'LAB', '#ede4fb'); break;
+      case 'X': TP.crashCart(c, x, y); break;
+      case 'H': TP.sink(c, x, y); break;
+      case 'N': TP.nurseStation(c, x, y); break;
+    }
+  };
+
+  TP.crashCart = function (c, x, y) {
+    shadow(c, x, y, 14);
+    c.fillStyle = OUT; c.fillRect(x + 2, y + 1, 12, 14);
+    c.fillStyle = '#ef4444'; c.fillRect(x + 3, y + 2, 10, 12);
+    c.fillStyle = '#b91c1c'; c.fillRect(x + 3, y + 6, 10, 1); c.fillRect(x + 3, y + 9, 10, 1); c.fillRect(x + 3, y + 12, 10, 1);
+    c.fillStyle = '#fca5a5'; c.fillRect(x + 7, y + 4, 2, 1); c.fillRect(x + 7, y + 7, 2, 1); c.fillRect(x + 7, y + 10, 2, 1);
+    // defibrillator on top
+    c.fillStyle = OUT; c.fillRect(x + 4, y + 0, 8, 4);
+    c.fillStyle = '#fde047'; c.fillRect(x + 5, y + 1, 6, 2);
+    c.fillStyle = '#16a34a'; c.fillRect(x + 6, y + 2, 1, 1); c.fillRect(x + 7, y + 1, 1, 1); c.fillRect(x + 8, y + 2, 1, 1);
+  };
+
+  TP.sink = function (c, x, y) {
+    shadow(c, x, y, 16);
+    c.fillStyle = OUT; c.fillRect(x + 1, y + 2, 14, 13);
+    c.fillStyle = '#f8fafc'; c.fillRect(x + 2, y + 3, 12, 7);
+    c.fillStyle = '#cbd5e1'; c.fillRect(x + 2, y + 10, 12, 4);
+    c.fillStyle = '#94a3b8'; c.fillRect(x + 4, y + 5, 8, 4);
+    c.fillStyle = '#60c5f1'; c.fillRect(x + 5, y + 6, 6, 2);
+    c.fillStyle = '#e0f4ff'; c.fillRect(x + 6, y + 6, 2, 1);
+    // tap
+    c.fillStyle = '#64748b'; c.fillRect(x + 7, y + 2, 2, 3);
+    c.fillStyle = OUT; c.fillRect(x + 6, y + 1, 4, 1);
+    // soap / alcohol rub dispenser on front
+    c.fillStyle = '#22c55e'; c.fillRect(x + 11, y + 11, 2, 2);
+    c.fillStyle = '#0ea5e9'; c.fillRect(x + 3, y + 11, 2, 2);
+  };
+
+  TP.nurseStation = function (c, x, y) {
+    shadow(c, x, y, 16);
+    c.fillStyle = OUT; c.fillRect(x + 0, y + 2, 16, 13);
+    c.fillStyle = '#c08a57'; c.fillRect(x + 1, y + 3, 14, 7);
+    c.fillStyle = '#8a5a34'; c.fillRect(x + 1, y + 10, 14, 4);
+    // monitor
+    c.fillStyle = OUT; c.fillRect(x + 2, y + 1, 7, 6);
+    c.fillStyle = '#38bdf8'; c.fillRect(x + 3, y + 2, 5, 3);
+    c.fillStyle = '#22c55e'; c.fillRect(x + 3, y + 4, 1, 1); c.fillRect(x + 4, y + 3, 1, 1); c.fillRect(x + 5, y + 4, 1, 1); c.fillRect(x + 6, y + 3, 1, 1);
+    // chart papers + phone
+    c.fillStyle = '#ffffff'; c.fillRect(x + 10, y + 4, 4, 5);
+    c.fillStyle = '#94a3b8'; c.fillRect(x + 11, y + 5, 2, 1); c.fillRect(x + 11, y + 7, 2, 1);
+    c.fillStyle = '#ef4444'; c.fillRect(x + 2, y + 8, 3, 1);
+    WR.drawText(c, '+', x + 6, y + 9, '#ffffff');
+  };
+
+  TP.chairs = function (c, x, y) {
+    shadow(c, x, y, 14);
+    for (const ox of [1, 9]) {
+      c.fillStyle = OUT; c.fillRect(x + ox, y + 3, 6, 11);
+      c.fillStyle = '#2563eb'; c.fillRect(x + ox + 1, y + 4, 4, 4);
+      c.fillStyle = '#3b82f6'; c.fillRect(x + ox + 1, y + 8, 4, 5);
+      c.fillStyle = '#93c5fd'; c.fillRect(x + ox + 1, y + 8, 4, 1);
+    }
+  };
+
+  TP.plant = function (c, x, y) {
+    shadow(c, x, y, 10);
+    c.fillStyle = OUT; c.fillRect(x + 4, y + 9, 8, 6);
+    c.fillStyle = '#c2703d'; c.fillRect(x + 5, y + 10, 6, 4);
+    c.fillStyle = '#e08a50'; c.fillRect(x + 5, y + 10, 6, 1);
+    c.fillStyle = '#2f8f46';
+    c.fillRect(x + 3, y + 4, 4, 5); c.fillRect(x + 9, y + 4, 4, 5); c.fillRect(x + 6, y + 1, 4, 8);
+    c.fillStyle = '#6dd36b';
+    c.fillRect(x + 4, y + 5, 2, 2); c.fillRect(x + 10, y + 5, 2, 2); c.fillRect(x + 7, y + 2, 2, 3);
+  };
+
+  TP.curtain = function (c, x, y, th) {
+    c.fillStyle = '#64748b'; c.fillRect(x, y + 0, 16, 1);
+    for (let i = 0; i < 16; i++) {
+      c.fillStyle = (i % 4 < 2) ? th.curtain : th.curtainDark;
+      c.fillRect(x + i, y + 1, 1, 14);
+    }
+    c.fillStyle = 'rgba(0,0,0,0.15)'; c.fillRect(x, y + 14, 16, 2);
+  };
+
+  TP.spill = function (c, x, y, tx, ty) {
+    const r = WR.hash(tx, ty, 3);
+    c.fillStyle = 'rgba(56,140,220,0.45)';
+    c.fillRect(x + 3, y + 5, 10, 7); c.fillRect(x + 2, y + 7, 12, 3); c.fillRect(x + 5, y + 4, 5, 9);
+    if (r > 0.5) c.fillRect(x + 11, y + 3, 3, 2);
+    c.fillStyle = 'rgba(220,240,255,0.9)';
+    c.fillRect(x + 5, y + 6, 3, 1); c.fillRect(x + 4, y + 7, 1, 1);
+    // little yellow caution cone
+    c.fillStyle = OUT; c.fillRect(x + 11, y + 9, 4, 6);
+    c.fillStyle = '#facc15'; c.fillRect(x + 12, y + 10, 2, 4);
+    c.fillStyle = OUT; c.fillRect(x + 12, y + 12, 2, 1);
+  };
+
+  TP.clutter = function (c, x, y, style, tx, ty) {
+    const v = WR.hash(tx, ty, 11);
+    shadow(c, x, y, 14);
+    if (style === 'toys') {
+      c.fillStyle = OUT; c.fillRect(x + 1, y + 6, 14, 9);
+      c.fillStyle = '#f59e0b'; c.fillRect(x + 2, y + 7, 12, 7);
+      c.fillStyle = '#fbbf24'; c.fillRect(x + 2, y + 7, 12, 1);
+      c.fillStyle = '#ef4444'; c.fillRect(x + 3, y + 3, 4, 4);       // ball
+      c.fillStyle = '#ffffff'; c.fillRect(x + 4, y + 4, 1, 1);
+      c.fillStyle = '#8a5a3b'; c.fillRect(x + 9, y + 2, 5, 5);       // teddy
+      c.fillStyle = '#5c3a24'; c.fillRect(x + 9, y + 1, 1, 1); c.fillRect(x + 13, y + 1, 1, 1);
+      c.fillStyle = OUT; c.fillRect(x + 10, y + 3, 1, 1); c.fillRect(x + 12, y + 3, 1, 1);
+      c.fillStyle = v > 0.5 ? '#3b82f6' : '#22c55e'; c.fillRect(x + 4, y + 9, 3, 3);
+      c.fillStyle = '#a855f7'; c.fillRect(x + 9, y + 9, 3, 3);
+    } else if (style === 'boxes') {
+      c.fillStyle = OUT; c.fillRect(x + 1, y + 5, 14, 10); c.fillRect(x + 3, y + 1, 9, 5);
+      c.fillStyle = '#c89b63'; c.fillRect(x + 2, y + 6, 12, 8); c.fillRect(x + 4, y + 2, 7, 4);
+      c.fillStyle = '#e2b77d'; c.fillRect(x + 2, y + 6, 12, 1); c.fillRect(x + 4, y + 2, 7, 1);
+      c.fillStyle = '#8b6b45'; c.fillRect(x + 7, y + 6, 2, 8); c.fillRect(x + 7, y + 2, 1, 4);
+      c.fillStyle = '#ffffff'; c.fillRect(x + 3, y + 10, 3, 2);
+    } else if (style === 'equipment') {
+      c.fillStyle = OUT; c.fillRect(x + 1, y + 7, 14, 8);
+      c.fillStyle = '#cbd5e1'; c.fillRect(x + 2, y + 8, 12, 6);
+      c.fillStyle = OUT; c.fillRect(x + 3, y + 1, 9, 7);
+      c.fillStyle = '#0f172a'; c.fillRect(x + 4, y + 2, 7, 5);
+      c.fillStyle = '#22c55e';
+      c.fillRect(x + 4, y + 4, 2, 1); c.fillRect(x + 6, y + 3, 1, 1); c.fillRect(x + 7, y + 5, 1, 1); c.fillRect(x + 8, y + 4, 3, 1);
+      c.fillStyle = '#94a3b8'; c.fillRect(x + 13, y + 0, 1, 8);    // IV pole
+      c.fillStyle = '#9bd3ff'; c.fillRect(x + 12, y + 1, 3, 3);
+    } else {                                                      // linen cart
+      c.fillStyle = OUT; c.fillRect(x + 1, y + 3, 14, 12);
+      c.fillStyle = '#94a3b8'; c.fillRect(x + 2, y + 4, 12, 10);
+      c.fillStyle = '#ffffff'; c.fillRect(x + 3, y + 2, 10, 4); c.fillRect(x + 3, y + 7, 10, 3);
+      c.fillStyle = v > 0.5 ? '#60a5fa' : '#5eead4'; c.fillRect(x + 3, y + 4, 10, 1); c.fillRect(x + 3, y + 9, 10, 1);
+      c.fillStyle = OUT; c.fillRect(x + 3, y + 1, 10, 1);
+      c.fillStyle = '#1e293b'; c.fillRect(x + 2, y + 14, 2, 2); c.fillRect(x + 12, y + 14, 2, 2);
+    }
+  };
+})(window.WR);
+
+</script>
+<script>
+/* 03_chiptune_audio.js */
+/* =========================================================================
+   WARD RUNNER · 03 · Chiptune audio (Web Audio API, no audio files)
+   An NES-style 4-channel sequencer: pulse lead, pulse arpeggio,
+   triangle bass and noise drums. All melodies are original.
+   ========================================================================= */
+'use strict';
+(function (WR) {
+  let ctx = null, master, musicBus, sfxBus, noiseBuf;
+  const waves = {};
+  let musicOn = true, sfxOn = true;
+  let current = null;        // currently playing song state
+  let wanted = null;         // song requested before audio was unlocked
+  let wantedEnd = null;
+  let timer = null;
+
+  // ------------------------------------------------------------ notes
+  const SEMI = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
+  function midi(name) {
+    const m = /^([A-G](?:#|b)?)(-?\d)$/.exec(name);
+    if (!m) return null;
+    return (parseInt(m[2], 10) + 1) * 12 + SEMI[m[1]];
+  }
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  /** "A4:1 C5:2 R:1" → [{m, d}] (d in eighth notes) */
+  function seq(str) {
+    return str.trim().split(/\s+/).map((tok) => {
+      const [n, d] = tok.split(':');
+      return { m: n === 'R' ? null : midi(n), d: parseFloat(d || '1') };
+    });
+  }
+  const TRIADS = {
+    C: ['C', 'E', 'G'], F: ['F', 'A', 'C'], G: ['G', 'B', 'D'], Dm: ['D', 'F', 'A'], Am: ['A', 'C', 'E'],
+    Em: ['E', 'G', 'B'], Bb: ['Bb', 'D', 'F'], D: ['D', 'F#', 'A'], B: ['B', 'D#', 'F#'], A: ['A', 'C#', 'E'],
+    Gm: ['G', 'Bb', 'D'], E: ['E', 'G#', 'B']
+  };
+  /** Bass line: per bar, a pattern over 8 eighths. R=root, O=octave, 5=fifth, -=rest, H=half-note root */
+  function bass(chords, oct, pattern) {
+    const out = [];
+    for (const ch of chords) {
+      const root = midi(TRIADS[ch][0] + oct);
+      for (const p of pattern) {
+        if (p === '-') out.push({ m: null, d: 1 });
+        else if (p === 'R') out.push({ m: root, d: 1 });
+        else if (p === 'O') out.push({ m: root + 12, d: 1 });
+        else if (p === '5') out.push({ m: root + 7, d: 1 });
+        else if (p === 'H') out.push({ m: root, d: 4 });
+        else if (p === 'W') out.push({ m: root, d: 8 });
+      }
+    }
+    return out;
+  }
+  /** Arpeggio: chord tones cycling in eighths */
+  function arp(chords, oct, order) {
+    const out = [];
+    order = order || [0, 1, 2, 1, 0, 1, 2, 1];
+    for (const ch of chords) {
+      const t = TRIADS[ch];
+      const base = midi(t[0] + oct);
+      const tones = t.map((n) => { let m = midi(n + oct); while (m < base) m += 12; return m; });
+      for (const i of order) out.push({ m: tones[i], d: 1 });
+    }
+    return out;
+  }
+  /** Drums: one character per eighth. K kick, S snare, H hat, X kick+hat, - rest */
+  function drums(patternBars) { return patternBars.join('').split('').map((c) => ({ m: c === '-' ? null : c, d: 1 })); }
+  const rep = (a, n) => { let o = []; for (let i = 0; i < n; i++) o = o.concat(a); return o; };
+
+  // ------------------------------------------------------------ SONGS
+  // bpm counts quarter notes; every event duration is in eighths.
+  const SONGS = {};
+
+  // Title — bright fanfare in C major
+  (function () {
+    const ch = ['C', 'F', 'G', 'C', 'Am', 'F', 'G', 'C'];
+    SONGS.title = {
+      bpm: 120, chans: [
+        { type: 'p25', vol: 0.10, seq: seq(
+          'G4:1 C5:1 E5:1 G5:1 C6:2 G5:2  A5:2 F5:1 A5:1 C6:2 A5:2  B5:1 A5:1 G5:1 D5:1 G5:2 B5:2  C6:3 G5:1 E5:2 C5:2 ' +
+          'A4:1 C5:1 E5:1 A5:1 G5:2 E5:2  F5:1 E5:1 D5:1 C5:1 D5:2 F5:2  E5:1 F5:1 G5:2 A5:1 B5:1 D6:2  C6:4 R:2 G4:1 B4:1') },
+        { type: 'p125', vol: 0.035, seq: arp(ch, 4) },
+        { type: 'tri', vol: 0.22, seq: bass(ch, 2, 'RO5ORO5O') },
+        { type: 'drum', vol: 0.07, seq: drums(rep(['KHSHKHSH'], 7).concat(['KKSHKSSS'])) }
+      ]
+    };
+  })();
+
+  // Ward — easy-going stroll in F major (floors 1, 2, 4)
+  (function () {
+    const ch = ['F', 'Dm', 'Bb', 'C', 'F', 'Am', 'Bb', 'C'];
+    SONGS.ward = {
+      bpm: 100, chans: [
+        { type: 'p25', vol: 0.095, seq: seq(
+          'A4:1 C5:1 F5:2 E5:1 C5:1 A4:2  D5:2 F5:1 E5:1 D5:2 A4:2  Bb4:1 D5:1 F5:2 G5:1 F5:1 D5:2  C5:2 E5:1 G5:1 C6:3 R:1 ' +
+          'A5:2 G5:1 F5:1 C5:2 F5:2  E5:2 C5:1 A4:1 C5:2 E5:2  D5:1 Bb4:1 D5:1 F5:1 G5:2 E5:2  F5:3 R:1 C5:1 D5:1 E5:2') },
+        { type: 'p125', vol: 0.035, seq: seq(
+          'F4:4 A4:4 D4:4 F4:4 D4:4 F4:4 E4:4 G4:4 F4:4 A4:4 C4:4 E4:4 D4:4 Bb3:4 C4:4 E4:4') },
+        { type: 'tri', vol: 0.22, seq: bass(ch, 2, 'RO5ORO5O') },
+        { type: 'drum', vol: 0.055, seq: drums(rep(['K-H-S-H-'], 8)) }
+      ]
+    };
+  })();
+
+  // Bustle — upbeat E minor for the Emergency Dept and Lab
+  (function () {
+    const ch = ['Em', 'C', 'G', 'D', 'Em', 'C', 'Am', 'B'];
+    SONGS.bustle = {
+      bpm: 124, chans: [
+        { type: 'p25', vol: 0.09, seq: seq(
+          'E5:1 R:1 E5:1 G5:1 B5:2 A5:1 G5:1  E5:2 G5:1 E5:1 C5:2 D5:2  D5:1 R:1 D5:1 G5:1 B5:2 A5:1 G5:1  F#5:3 E5:1 D5:2 A4:2 ' +
+          'B4:1 E5:1 G5:1 B5:1 A5:1 G5:1 F#5:1 E5:1  G5:2 E5:1 C5:1 E5:2 G5:2  A5:1 G5:1 E5:1 C5:1 D5:2 F#5:2  E5:3 R:1 B4:1 D#5:1 F#5:2') },
+        { type: 'p125', vol: 0.03, seq: arp(ch, 4, [0, 1, 2, 1, 2, 1, 0, 1]) },
+        { type: 'tri', vol: 0.22, seq: bass(ch, 2, 'RORORO5O') },
+        { type: 'drum', vol: 0.065, seq: drums(rep(['KHSHKKSH'], 7).concat(['KHSHKSSS'])) }
+      ]
+    };
+  })();
+
+  // Night — mellow A minor lullaby (ICU and Night Shift)
+  (function () {
+    const ch = ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'Am'];
+    SONGS.night = {
+      bpm: 84, chans: [
+        { type: 'tri', vol: 0.20, seq: seq(
+          'E5:2 A4:2 C5:2 B4:2  A4:4 F4:2 A4:2  G4:2 C5:2 E5:2 D5:2  D5:4 B4:2 G4:2 ' +
+          'E5:2 A5:2 G5:2 E5:2  F5:3 E5:1 C5:2 A4:2  E5:2 D5:2 C5:2 B4:2  A4:6 R:2') },
+        { type: 'p125', vol: 0.03, seq: arp(ch, 4, [0, 2, 1, 2, 0, 2, 1, 2]) },
+        { type: 'tri', vol: 0.18, seq: bass(ch, 2, 'H---H---'.replace(/-/g, '')) },
+        { type: 'drum', vol: 0.03, seq: drums(rep(['--H---H-'], 8)) }
+      ]
+    };
+  })();
+
+  // Code Blue — urgent D minor loop
+  (function () {
+    const ch = ['Dm', 'Bb', 'C', 'A'];
+    SONGS.code = {
+      bpm: 150, chans: [
+        { type: 'p25', vol: 0.085, seq: seq(
+          'D5:1 A5:1 D5:1 A5:1 D5:1 A5:1 F5:1 E5:1  D5:1 Bb5:1 D5:1 Bb5:1 D5:1 Bb5:1 A5:1 G5:1 ' +
+          'E5:1 C6:1 E5:1 C6:1 E5:1 C6:1 Bb5:1 A5:1  C#6:2 A5:2 E5:2 C#5:2') },
+        { type: 'p50', vol: 0.025, seq: arp(ch, 4, [0, 0, 1, 1, 2, 2, 1, 1]) },
+        { type: 'tri', vol: 0.24, seq: bass(ch, 2, 'RORORORO') },
+        { type: 'drum', vol: 0.075, seq: drums(['KHSHKHSH', 'KHSHKHSH', 'KHSHKHSH', 'KHSHKSSS']) }
+      ]
+    };
+  })();
+
+  // Jingles (no loop)
+  SONGS.start = { bpm: 132, loop: false, chans: [
+    { type: 'p25', vol: 0.11, seq: seq('C5:1 E5:1 G5:1 C6:3 R:2') },
+    { type: 'tri', vol: 0.22, seq: seq('C3:2 G3:2 C3:4') },
+    { type: 'drum', vol: 0.07, seq: drums(['K-S-K---']) }
+  ] };
+  SONGS.clear = { bpm: 140, loop: false, chans: [
+    { type: 'p25', vol: 0.11, seq: seq('G4:1 C5:1 E5:1 G5:1 C6:2 E6:2  D6:1 C6:1 B5:1 D6:1 C6:4') },
+    { type: 'p125', vol: 0.04, seq: seq('E4:1 G4:1 C5:1 E5:1 G5:2 C6:2  F5:1 E5:1 D5:1 F5:1 E5:4') },
+    { type: 'tri', vol: 0.22, seq: seq('C3:4 E3:2 G3:2  G2:4 C3:4') },
+    { type: 'drum', vol: 0.07, seq: drums(['K-H-S-H-', 'K-S-X---']) }
+  ] };
+  SONGS.fail = { bpm: 96, loop: false, chans: [
+    { type: 'p25', vol: 0.10, seq: seq('E5:2 D5:2 C5:2 B4:2  A4:4 R:4') },
+    { type: 'tri', vol: 0.2, seq: seq('A2:4 E2:4 A2:4 R:4') }
+  ] };
+
+  WR.SONG_LIST = Object.keys(SONGS);
+
+  // ------------------------------------------------------------ engine
+  function pulseWave(duty) {
+    const n = 48, real = new Float32Array(n), imag = new Float32Array(n);
+    for (let k = 1; k < n; k++) real[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * duty);
+    return ctx.createPeriodicWave(real, imag);
+  }
+
+  function init() {
+    if (ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
+    musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? 0.55 : 0; musicBus.connect(master);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? 0.7 : 0; sfxBus.connect(master);
+    waves.p125 = pulseWave(0.125); waves.p25 = pulseWave(0.25); waves.p50 = pulseWave(0.5);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    timer = setInterval(tick, 25);
+  }
+
+  function osc(type) {
+    const o = ctx.createOscillator();
+    if (type === 'tri') o.type = 'triangle';
+    else if (type === 'sine') o.type = 'sine';
+    else if (type === 'sq') o.type = 'square';
+    else o.setPeriodicWave(waves[type] || waves.p50);
+    return o;
+  }
+
+  function tone(dest, type, f, t, dur, vol, sustain) {
+    const o = osc(type);
+    o.frequency.setValueAtTime(f, t);
+    const g = ctx.createGain();
+    const gate = Math.max(0.03, dur * 0.88);
+    const sus = vol * (sustain == null ? 0.6 : sustain);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.006);
+    g.gain.linearRampToValueAtTime(sus, t + Math.min(0.1, gate * 0.5));
+    g.gain.setValueAtTime(sus, t + gate);
+    g.gain.linearRampToValueAtTime(0.0001, t + gate + 0.03);
+    o.connect(g); g.connect(dest);
+    o.start(t); o.stop(t + gate + 0.06);
+  }
+
+  function noise(dest, t, dur, vol, filterType, freq, q) {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter(); f.type = filterType || 'highpass'; f.frequency.value = freq || 1000;
+    if (q) f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(dest);
+    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
+    return f;
+  }
+
+  function drum(dest, kind, t, vol) {
+    if (kind === 'K' || kind === 'X') {
+      const o = osc('sine'); const g = ctx.createGain();
+      o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+      g.gain.setValueAtTime(vol * 2.2, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.18);
+    }
+    if (kind === 'S') {
+      noise(dest, t, 0.12, vol * 1.3, 'highpass', 1400);
+      tone(dest, 'tri', 190, t, 0.05, vol, 0.2);
+    }
+    if (kind === 'H' || kind === 'X') noise(dest, t, 0.04, vol * 0.7, 'highpass', 7000);
+  }
+
+  function tick() {
+    if (!ctx || !current) return;
+    const song = current.song;
+    const unit = 30 / song.bpm;              // seconds per eighth note
+    const ahead = ctx.currentTime + 0.15;
+    let finished = true;
+    for (const c of current.chans) {
+      while (!c.done && c.t < ahead) {
+        if (c.i >= c.ch.seq.length) {
+          if (current.loop) c.i = 0; else { c.done = true; break; }
+        }
+        const ev = c.ch.seq[c.i++];
+        const dur = ev.d * unit;
+        if (ev.m != null) {
+          if (c.ch.type === 'drum') drum(current.gain, ev.m, c.t, c.ch.vol);
+          else tone(current.gain, c.ch.type, hz(ev.m), c.t, dur, c.ch.vol, c.ch.type === 'tri' ? 0.9 : 0.6);
+        }
+        c.t += dur;
+      }
+      if (!c.done) finished = false;
+    }
+    if (finished && !current.loop) {
+      const endAt = Math.max.apply(null, current.chans.map((c) => c.t));
+      if (ctx.currentTime >= endAt) {
+        const cb = current.onEnd;
+        current = null;
+        if (cb) cb();
+      }
+    }
+  }
+
+  function stopSong() {
+    if (!current) return;
+    const g = current.gain;
+    try { g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); } catch (e) { /* ignore */ }
+    setTimeout(() => { try { g.disconnect(); } catch (e) { /* ignore */ } }, 400);
+    current = null;
+  }
+
+  function play(name, onEnd) {
+    wanted = name; wantedEnd = onEnd || null;
+    if (!ctx) return;
+    if (current && current.name === name && current.loop) return;
+    stopSong();
+    const song = SONGS[name];
+    if (!song) return;
+    const g = ctx.createGain(); g.gain.value = 1; g.connect(musicBus);
+    const start = ctx.currentTime + 0.06;
+    current = {
+      name, song, gain: g, loop: song.loop !== false, onEnd,
+      chans: song.chans.map((ch) => ({ ch, i: 0, t: start, done: false }))
+    };
+  }
+
+  // ------------------------------------------------------------ SFX
+  function blip(type, f1, f2, t, dur, vol) {
+    const o = osc(type); const g = ctx.createGain();
+    o.frequency.setValueAtTime(f1, t);
+    if (f2 && f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function notes(type, list, step, vol, t0) {
+    list.forEach((n, i) => blip(type, hz(midi(n)), null, t0 + i * step, step * 1.4, vol));
+  }
+
+  function sfx(name) {
+    if (!ctx || !sfxOn) return;
+    const t = ctx.currentTime + 0.01;
+    switch (name) {
+      case 'pickup': blip('p25', 880, 1320, t, 0.07, 0.12); blip('p25', 1320, 1760, t + 0.06, 0.07, 0.1); break;
+      case 'treat': notes('p25', ['C6', 'E6', 'G6', 'C7'], 0.055, 0.1, t); break;
+      case 'clean': notes('p125', ['E6', 'B6'], 0.06, 0.08, t); break;
+      case 'wrong': blip('sq', 170, 120, t, 0.12, 0.08); blip('sq', 150, 100, t + 0.13, 0.14, 0.08); break;
+      case 'place': blip('tri', 320, 140, t, 0.12, 0.3); break;
+      case 'blast': {
+        const f = noise(sfxBus, t, 0.45, 0.35, 'lowpass', 3000);
+        f.frequency.exponentialRampToValueAtTime(200, t + 0.4);
+        blip('sine', 130, 40, t, 0.3, 0.35);
+        break;
+      }
+      case 'germ': blip('sq', 700, 120, t, 0.12, 0.07); break;
+      case 'shield': blip('p50', 1200, 600, t, 0.1, 0.07); break;
+      case 'contam': blip('p25', 440, 330, t, 0.14, 0.1); blip('p25', 330, 200, t + 0.13, 0.2, 0.1); break;
+      case 'wash': noise(sfxBus, t, 0.35, 0.12, 'bandpass', 2600, 1.2); notes('sine', ['E6', 'B6'], 0.08, 0.1, t + 0.3); break;
+      case 'power': notes('p25', ['G5', 'B5', 'D6', 'G6'], 0.05, 0.1, t); break;
+      case 'alarm': for (let i = 0; i < 3; i++) { blip('p50', 880, 880, t + i * 0.36, 0.17, 0.08); blip('p50', 660, 660, t + i * 0.36 + 0.18, 0.17, 0.08); } break;
+      case 'ding': blip('sine', 1318, 1318, t, 0.8, 0.18); blip('sine', 1046, 1046, t + 0.18, 0.9, 0.16); break;
+      case 'slip': blip('sine', 300, 1000, t, 0.25, 0.14); break;
+      case 'call': blip('sine', 1568, 1568, t, 0.18, 0.09); blip('sine', 2093, 2093, t + 0.1, 0.25, 0.07); break;
+      case 'select': blip('p25', 660, 660, t, 0.05, 0.08); break;
+      case 'sad': blip('tri', 440, 330, t, 0.25, 0.25); blip('tri', 330, 220, t + 0.22, 0.35, 0.25); break;
+      case 'spill': noise(sfxBus, t, 0.2, 0.15, 'bandpass', 900, 2); blip('sine', 500, 200, t, 0.2, 0.08); break;
+      case 'bump': blip('tri', 120, 90, t, 0.06, 0.18); break;
+      case 'save': notes('p25', ['C5', 'E5', 'G5', 'C6', 'E6', 'G6'], 0.06, 0.1, t); break;
+    }
+  }
+
+  // ------------------------------------------------------------ public API
+  WR.Audio = {
+    unlock() {
+      init();
+      if (ctx && ctx.state === 'suspended') ctx.resume();
+      if (ctx && wanted && !current) play(wanted, wantedEnd);
+    },
+    play,
+    stop() { wanted = null; stopSong(); },
+    sfx,
+    get musicOn() { return musicOn; },
+    get sfxOn() { return sfxOn; },
+    setMusic(on) { musicOn = on; if (musicBus) musicBus.gain.setTargetAtTime(on ? 0.55 : 0, ctx.currentTime, 0.05); },
+    setSfx(on) { sfxOn = on; if (sfxBus) sfxBus.gain.setTargetAtTime(on ? 0.7 : 0, ctx.currentTime, 0.05); },
+    current() { return current ? current.name : null; },
+    _songs: SONGS
+  };
+})(window.WR);
+
+</script>
+<script>
+/* 04_hospital_floors.js */
+/* =========================================================================
+   WARD RUNNER · 04 · Hospital floors (levels) — Lode Runner-style text maps
+   Edit these grids to design your own floors. Legend (see docs/Level_Editing_Guide.md):
+     #  wall            .  corridor         _  room floor      d  doorway
+     c  clutter (fog it, may hide a power-up)                  ~  spill (slippery, breeds germs)
+     B  patient in bed  b  empty bed        |  curtain         C  waiting chairs   *  plant
+     P  pharmacy (RX)   I  IV fluids        W  wound dressing  O  oxygen
+     L  laboratory      X  crash cart       H  hand-wash sink  N  nurse station
+     E  elevator (exit) @  nurse start      g  germ            u  superbug
+   Every map is 21 columns x 13 rows.
+   ========================================================================= */
+'use strict';
+(function (WR) {
+  const THEMES = {
+    ward:  { room: '#f3ead3', roomLine: '#e3d7b9', corr1: '#d9ede7', corr2: '#cde5de', stripe: '#3aa894', wallTop: '#c4cfdc', wallFront: '#8193aa', blanket: '#3b82f6', blanketLight: '#9bd3ff', curtain: '#93c5fd', curtainDark: '#60a5fa', clutter: 'linen', bg: '#0e1a2b' },
+    peds:  { room: '#fde8ef', roomLine: '#f4cddb', corr1: '#e4f1fb', corr2: '#d7e9f7', stripe: '#f59e0b', wallTop: '#cfd0ea', wallFront: '#9097c4', blanket: '#ec4899', blanketLight: '#fbcfe8', curtain: '#fbcfe8', curtainDark: '#f9a8d4', clutter: 'toys', bg: '#1b1530' },
+    er:    { room: '#fbe7e3', roomLine: '#f0cfc8', corr1: '#e8ebf0', corr2: '#dde1e8', stripe: '#ef4444', wallTop: '#cdd2da', wallFront: '#8d95a3', blanket: '#64748b', blanketLight: '#cbd5e1', curtain: '#f9a8d4', curtainDark: '#ec4899', clutter: 'boxes', bg: '#1f1214' },
+    lab:   { room: '#efe7fb', roomLine: '#ddd0f3', corr1: '#e2efe9', corr2: '#d6e8e0', stripe: '#a855f7', wallTop: '#cdd0e2', wallFront: '#9097b5', blanket: '#7c3aed', blanketLight: '#ddd6fe', curtain: '#c4b5fd', curtainDark: '#a78bfa', clutter: 'boxes', bg: '#160f24' },
+    icu:   { room: '#e3f1fb', roomLine: '#c9e2f3', corr1: '#e1e8ef', corr2: '#d5dee8', stripe: '#0ea5e9', wallTop: '#c4d3e0', wallFront: '#7f97ad', blanket: '#0ea5e9', blanketLight: '#bae6fd', curtain: '#7dd3fc', curtainDark: '#38bdf8', clutter: 'equipment', bg: '#0b1824' },
+    night: { room: '#e7e1cf', roomLine: '#d4ccb4', corr1: '#d3dbe4', corr2: '#c8d1dc', stripe: '#6366f1', wallTop: '#b9c3d0', wallFront: '#7a889b', blanket: '#4f46e5', blanketLight: '#c7d2fe', curtain: '#a5b4fc', curtainDark: '#818cf8', clutter: 'linen', bg: '#070b18', night: true }
+  };
+
+  const ADULTS = ['Mr. Rao', 'Ms. Chen', 'Mrs. Patel', 'Mr. Okafor', 'Ms. Garcia', 'Mr. Singh', 'Mrs. Novak', 'Mr. Haddad',
+    'Ms. Kim', 'Mr. Murphy', 'Mrs. Joshi', 'Mr. Dubois', 'Ms. Ito', 'Mr. Mensah', 'Mrs. Kulkarni', 'Mr. Lindqvist'];
+  const KIDS = ['Aarav, 6', 'Mia, 8', 'Leo, 5', 'Zara, 9', 'Kabir, 7', 'Emma, 4', 'Noah, 10', 'Ananya, 6'];
+
+  WR.FLOORS = [
+    {
+      id: 1, name: 'General Ward', dept: 'Medical-Surgical', theme: 'ward', music: 'ward', names: ADULTS,
+      needs: ['meds', 'iv'], quota: 6, maxActive: 2, interval: 9, firstDelay: 2.5,
+      acuity: { green: 0.65, yellow: 0.35, red: 0 },
+      germSpeed: 1.5, chase: 0.15, maxGerms: 2, germSpawn: 26, spillEvery: 0, codeEvents: [],
+      newThings: ['💊 Medication', '💧 IV fluids', '🚰 Hand hygiene', '🧴 Disinfectant fogger'],
+      tipTitle: 'Clean hands, right meds',
+      tips: [
+        'Hand hygiene is one of the most effective ways to prevent healthcare-associated infections (HAIs).',
+        'WHO "5 Moments": before touching a patient, before a clean/aseptic task, after body-fluid exposure risk, after touching a patient, after touching their surroundings.',
+        'Medication safety follows the "5 Rights": right patient, right drug, right dose, right route, right time.'
+      ],
+      map: [
+        '#####################',
+        '#B_b#P_I#B_b#*_*#b_B#',
+        '#___#___#___#___#___#',
+        '##d###d###d###d###d##',
+        '#@........c.........#',
+        '#.#.H.#.#.N.#.#.#.#.#',
+        '#...c.......~.......E',
+        '#.#.#.#.#.#.#.#.H.#.#',
+        '#......g......c.....#',
+        '##d###d###d###d###d##',
+        '#___#___#___#___#___#',
+        '#B_b#C_C#b_B#*_*#B_b#',
+        '#####################'
+      ]
+    },
+    {
+      id: 2, name: 'Pediatrics', dept: "Children's Ward", theme: 'peds', music: 'ward', names: KIDS,
+      needs: ['meds', 'iv', 'dressing'], quota: 8, maxActive: 2, interval: 8, firstDelay: 2.5,
+      acuity: { green: 0.5, yellow: 0.45, red: 0.05 },
+      germSpeed: 1.5, chase: 0.2, maxGerms: 3, germSpawn: 22, spillEvery: 38, codeEvents: [],
+      newThings: ['🩹 Wound dressing', '🧸 Toy clutter in corridors', '💦 Spills (slippery, breed germs)'],
+      tipTitle: 'Clear corridors, quick responses',
+      tips: [
+        'Clutter in corridors is a trip hazard and can block evacuation routes. Keep hallways clear.',
+        'Children can compensate well and then worsen quickly, so answer their calls promptly.',
+        'Slips, trips and falls are among the most common injuries to hospital staff. Report and clean spills fast.'
+      ],
+      map: [
+        '#####################',
+        '#B_B#P_W#B_b#I_*#B_b#',
+        '#___#___#___#___#___#',
+        '##d###d###d###d###d##',
+        '#@..c.....c...c....g#',
+        '#.#.H.#c#.N.#.#.#c#.#',
+        '#.c.....~.....c.....E',
+        '#.#.#.#.#c#.#.#.H.#.#',
+        '#..c..g......c....~.#',
+        '##d###d###d###d###d##',
+        '#___#___#___#___#___#',
+        '#B_b#C_*#B_b#C_C#b_B#',
+        '#####################'
+      ]
+    },
+    {
+      id: 3, name: 'Emergency Dept', dept: 'Emergency & Triage', theme: 'er', music: 'bustle', names: ADULTS,
+      needs: ['meds', 'iv', 'dressing', 'oxygen'], quota: 10, maxActive: 3, interval: 6.5, firstDelay: 2,
+      acuity: { green: 0.35, yellow: 0.4, red: 0.25 },
+      germSpeed: 1.6, chase: 0.25, maxGerms: 3, germSpawn: 22, spillEvery: 32, codeEvents: [],
+      newThings: ['🫁 Oxygen', '🔴 Triage: red bubbles drain fastest', '🪑 Waiting room'],
+      tipTitle: 'Triage: sickest first',
+      tips: [
+        'Emergency departments treat by urgency, not arrival order. Many use the 5-level Emergency Severity Index (ESI).',
+        'Red = critical, yellow = urgent, green = routine. Check the colour of each bubble before you choose.',
+        'Oxygen is a prescribed treatment too: it is given to reach a target oxygen level, not "just in case".'
+      ],
+      map: [
+        '#####################',
+        '#B|b|B|B#P_O#B|B|b|B#',
+        '#_______#___#_______#',
+        '##d###d###d###d###d##',
+        '#@.....c.......c...g#',
+        '#.#.H.#.#.N.#.#.#.H.#',
+        '#..c.....~.....c....E',
+        '#.C.C.C.#.#.#.#.I.#.#',
+        '#.......g...~.......#',
+        '##d###d###d###d###d##',
+        '#___#___#___#___#___#',
+        '#B_W#C*C#B_b#*_*#B_b#',
+        '#####################'
+      ]
+    },
+    {
+      id: 4, name: 'Oncology & Lab', dept: 'Cancer Care', theme: 'lab', music: 'bustle', names: ADULTS,
+      needs: ['meds', 'iv', 'lab', 'lab', 'dressing'], quota: 10, maxActive: 3, interval: 7, firstDelay: 2,
+      acuity: { green: 0.4, yellow: 0.45, red: 0.15 }, immuno: true,
+      germSpeed: 1.6, chase: 0.3, maxGerms: 3, germSpawn: 20, spillEvery: 34, codeEvents: [],
+      newThings: ['🧪 Blood tests: draw at the bed, deliver to LAB', '⏱ Samples expire if you dawdle', '🛡 Low immunity: infections cost double'],
+      tipTitle: 'Protect the vulnerable, mind the clock',
+      tips: [
+        'Chemotherapy can lower white blood cells (neutropenia), so infections hit these patients harder.',
+        'Specimens are time-sensitive: label at the bedside and get them to the lab promptly, or they may need a redraw.',
+        'A sample in your hands means you should finish that job before picking up anything else.'
+      ],
+      map: [
+        '#####################',
+        '#B_B#L_L#B_b#P_I#B_b#',
+        '#___#___#___#___#___#',
+        '##d###d###d###d###d##',
+        '#@...c.....c.....c..#',
+        '#.#.H.#.#.N.#c#.#.H.#',
+        '#.c....~......c..g..E',
+        '#.#.#.#c#.#.H.#.#.#.#',
+        '#...g.....c.....~...#',
+        '##d###d###d###d###d##',
+        '#___#___#___#___#___#',
+        '#B_b#W_*#B_B#C_*#b_B#',
+        '#####################'
+      ]
+    },
+    {
+      id: 5, name: 'Intensive Care', dept: 'ICU', theme: 'icu', music: 'night', names: ADULTS,
+      needs: ['meds', 'iv', 'oxygen', 'lab'], quota: 8, maxActive: 3, interval: 7.5, firstDelay: 2,
+      acuity: { green: 0.2, yellow: 0.5, red: 0.3 },
+      germSpeed: 1.6, chase: 0.35, maxGerms: 3, germSpawn: 22, spillEvery: 0, codeEvents: [35, 95],
+      newThings: ['⚡ Code Blue: push the red crash cart to the bed', '🟣 Superbug: needs two fogs', '💔 Unanswered patients crash'],
+      tipTitle: 'Code Blue: every second counts',
+      tips: [
+        'A Code Blue is a patient in cardiac or respiratory arrest. Fast CPR and early defibrillation give the best chance of survival.',
+        'Know where the crash cart is before you need it. Teams check it every shift.',
+        'Antimicrobial resistance makes "superbugs" harder to clear. Here it takes two fogs.'
+      ],
+      map: [
+        '#####################',
+        '#B__#P_O#B__#I_W#__B#',
+        '#___#___#___#___#___#',
+        '##d###d###d###d###d##',
+        '#@.....c......c.....#',
+        '#.#.H.#.X.N.#.#.X.#.#',
+        '#..c...~.......c..u.E',
+        '#.#.#.H.#.#c#.#.#.H.#',
+        '#....g......c.......#',
+        '##d###d###d###d###d##',
+        '#___#___#___#___#___#',
+        '#B__#O_L#__B#C_*#B__#',
+        '#####################'
+      ]
+    },
+    {
+      id: 6, name: 'Night Shift', dept: 'Whole Hospital · 3 a.m.', theme: 'night', music: 'night', names: ADULTS,
+      needs: ['meds', 'iv', 'dressing', 'oxygen', 'lab'], quota: 11, maxActive: 3, interval: 6.5, firstDelay: 2,
+      acuity: { green: 0.35, yellow: 0.45, red: 0.2 },
+      germSpeed: 1.65, chase: 0.35, maxGerms: 4, germSpawn: 20, spillEvery: 28, codeEvents: [60],
+      newThings: ['🌙 Lights down: follow the glowing call lights', '🧩 Everything you have learned, all at once'],
+      tipTitle: 'Night shift: pace yourself',
+      tips: [
+        'Nights have fewer staff for the same patients. Fatigue raises the risk of errors, so work steadily rather than rushing.',
+        'Call lights glow in the dark. Answer the reddest first.',
+        'End every shift with a clear handover. SBAR = Situation, Background, Assessment, Recommendation.'
+      ],
+      map: [
+        '#####################',
+        '#B_b#P_I#B_B#L_W#B_b#',
+        '#___#___#___#___#___#',
+        '##d###d###d###d###d##',
+        '#@..c....g...c....u.#',
+        '#.#.H.#c#.N.#.#.X.#.#',
+        '#.c....~...c....~...E',
+        '#.#.X.#.#.#c#.H.#.#.#',
+        '#...c..g.......c..g.#',
+        '##d###d###d###d###d##',
+        '#___#___#___#___#___#',
+        '#B_B#O_*#b_B#C_C#B_b#',
+        '#####################'
+      ]
+    }
+  ];
+  WR.THEMES = THEMES;
+})(window.WR);
+
+</script>
+<script>
+/* 05_game_engine.js */
+/* =========================================================================
+   WARD RUNNER · 05 · Game engine: state, rules, entities
+   Bomberman: grid maze, cross-shaped blasts, destructible clutter, power-ups.
+   Lode Runner: finish every job on the floor → the exit (elevator) opens.
+   Hospital rules: triage, hand hygiene, right item for the right patient,
+   specimens, Code Blue, spills and clutter.
+   ========================================================================= */
+'use strict';
+(function (WR) {
+  const T = WR.TILE, COLS = WR.COLS, ROWS = WR.ROWS;
+  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  const SOLID = new Set('#cBbPIWOLHXNEC*|'.split(''));
+  const STATION_ITEM = { P: 'meds', I: 'iv', W: 'dressing', O: 'oxygen', X: 'cart' };
+
+  const ITEMS = {
+    meds:     { label: 'Medication',     icon: 'meds',     emoji: '💊', from: 'the green RX counter (Pharmacy)' },
+    iv:       { label: 'IV fluids',      icon: 'iv',       emoji: '💧', from: 'the blue IV counter' },
+    dressing: { label: 'Wound dressing', icon: 'dressing', emoji: '🩹', from: 'the orange WND counter' },
+    oxygen:   { label: 'Oxygen',         icon: 'oxygen',   emoji: '🫁', from: 'the dark-green O2 counter' },
+    lab:      { label: 'Blood test',     icon: 'tube',     emoji: '🧪', from: 'the bedside (draw it, then take it to LAB)' },
+    sample:   { label: 'Blood sample',   icon: 'tube',     emoji: '🧪', from: '' },
+    cart:     { label: 'Crash cart',     icon: 'heart',    emoji: '⚡', from: 'the red crash cart' }
+  };
+  WR.ITEMS = ITEMS;
+
+  const MODES = {
+    relaxed:  { label: 'Relaxed',  drain: 0.55, germSpeed: 0.85, interval: 1.15, code: 1.5, sample: 1.5, hearts: false },
+    standard: { label: 'Standard', drain: 1.0,  germSpeed: 1.0,  interval: 1.0,  code: 1.0, sample: 1.0, hearts: true }
+  };
+  WR.MODES = MODES;
+
+  const POWERUPS = {
+    coffee: { label: 'Coffee: walk faster', icon: 'coffee' },
+    fogger: { label: 'Extra fogger: carry +1', icon: 'fogmini' },
+    range:  { label: 'Stronger mix: blast +1 tile', icon: 'range' },
+    gloves: { label: 'Gloves: 15 s germ shield', icon: 'gloves' }
+  };
+  WR.POWERUPS = POWERUPS;
+
+  const G = {
+    state: 'title', mode: 'relaxed', floorIdx: 0, score: 0,
+    power: { foggers: 1, range: 2, speed: 0 },
+    hintsShown: {}, map: null, patients: [], germs: [], foggers: [], blasts: [],
+    items: [], particles: [], floats: [], spills: {}, time: 0, titleT: 0, shake: 0
+  };
+  WR.G = G;
+
+  const key = (x, y) => x + ',' + y;
+  const M = () => MODES[G.mode];
+  const UI = (fn, ...a) => { if (WR.UI && WR.UI[fn]) WR.UI[fn](...a); };
+  const sfx = (n) => WR.Audio && WR.Audio.sfx(n);
+  const tileAt = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS) ? '#' : G.map[y][x];
+  const fogAt = (x, y) => G.foggers.find((f) => f.tx === x && f.ty === y);
+  const patientAt = (x, y) => G.patients.find((p) => p.tx === x && p.ty === y);
+
+  function passable(x, y) {
+    const ch = tileAt(x, y);
+    if (SOLID.has(ch)) return false;
+    if (fogAt(x, y)) return false;
+    return true;
+  }
+  WR.passable = passable;
+
+  function addScore(n, x, y, color) {
+    G.score = Math.max(0, G.score + n);
+    if (x !== undefined) floatText((n > 0 ? '+' : '') + n, x, y, color || (n > 0 ? '#ffe66d' : '#ff6b6b'));
+  }
+  function floatText(text, x, y, color) {
+    x = WR.clamp(x, 1, WR.W - WR.textW(text) - 1);
+    G.floats.push({ text, x, y: Math.max(8, y), color, life: 1.1 });
+  }
+  function burst(x, y, color, n, speed) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = (speed || 40) * (0.4 + Math.random());
+      G.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 10, life: 0.4 + Math.random() * 0.4, color, size: Math.random() < 0.3 ? 2 : 1 });
+    }
+  }
+  function hint(id, text) {
+    if (G.hintsShown[id]) return;
+    G.hintsShown[id] = true;
+    UI('hint', text);
+  }
+
+  // ------------------------------------------------------------------ FLOOR SETUP
+  function loadFloor(idx, preview) {
+    const F = WR.FLOORS[idx];
+    G.floorIdx = idx; G.floor = F; G.theme = WR.THEMES[F.theme];
+    G.map = F.map.map((r) => r.split(''));
+    G.germs = []; G.foggers = []; G.blasts = []; G.items = []; G.particles = []; G.floats = [];
+    G.patients = []; G.spills = {};
+    G.hasCart = F.map.some((r) => r.includes('X'));
+    const names = F.names.slice().sort(() => Math.random() - 0.5);
+    let sx = 1, sy = 4;
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const ch = G.map[y][x];
+        if (ch === '@') { sx = x; sy = y; G.map[y][x] = '.'; }
+        else if (ch === 'g' || ch === 'u') { G.map[y][x] = '.'; G.germs.push(newGerm(x, y, ch === 'u')); }
+        else if (ch === '~') G.spills[key(x, y)] = { t: WR.rand(0, F.germSpawn * 0.5) };
+        else if (ch === 'B') {
+          const skin = WR.pick(WR.SKINS), hair = WR.pick(WR.HAIRS);
+          G.patients.push({
+            id: G.patients.length, bed: G.patients.length + 1, tx: x, ty: y, name: names[G.patients.length % names.length],
+            state: 'idle', cooldown: WR.rand(0, 2), need: null, alert: 0, happy: 0,
+            cv: WR.bakeBed(true, G.theme.blanket, G.theme.blanketLight, skin, hair)
+          });
+        }
+      }
+    }
+    G.emptyBedCv = WR.bakeBed(false, G.theme.blanket, G.theme.blanketLight);
+    G.player = {
+      tx: sx, ty: sy, nx: sx, ny: sy, x: sx * T, y: sy * T, prog: 0, moving: false, dir: 'right', face: 'down',
+      carrying: null, hands: 'clean', invuln: 0, gloves: 0, washT: 0, slipping: false, anim: 0, nudge: 0, lastBump: null
+    };
+    G.director = {
+      regularQuota: F.quota, regularAssigned: 0, quota: F.quota + F.codeEvents.length,
+      nextIn: F.firstDelay, codeQueue: F.codeEvents.slice(), spillIn: F.spillEvery || 0, firstNeed: true
+    };
+    G.stats = { done: 0, missed: 0, hai: 0, contacts: 0, clean: 0, washes: 0, germs: 0, clutter: 0, spills: 0, wrong: 0, contam: 0, codesSaved: 0, codesTotal: 0, resp: [], sinceDrop: 0 };
+    G.hearts = 3; G.time = 0; G.elevatorOpen = false; G.elevAnim = 0; G.shake = 0;
+    G.floorScore0 = G.score; G.powerAtStart = Object.assign({}, G.power);
+    G.staticDirty = true;
+    if (!preview) G.state = 'intro';
+  }
+
+  function newGerm(x, y, superbug) {
+    return {
+      tx: x, ty: y, nx: x, ny: y, x: x * T, y: y * T, prog: 0, moving: false, dir: 'left', wait: WR.rand(0.3, 1.2),
+      kind: superbug ? 'super' : 'germ', hp: superbug ? 2 : 1, hitCd: 0, anim: Math.random() * 2
+    };
+  }
+
+  // ------------------------------------------------------------------ PLAYER
+  function playerSpeed() {
+    const p = G.player;
+    let s = 4.0 + 0.6 * G.power.speed;
+    if (p.carrying && p.carrying.type === 'cart') s *= 0.85;
+    if (p.slipping) s *= 1.5;
+    return s;
+  }
+  function startMove(p, d, carry) {
+    const [dx, dy] = DIRS[d];
+    p.dir = d; p.face = d; p.nx = p.tx + dx; p.ny = p.ty + dy; p.moving = true; p.prog = carry || 0; p.lastBump = null;
+  }
+
+  function updatePlayer(dt) {
+    const p = G.player;
+    p.invuln = Math.max(0, p.invuln - dt);
+    p.nudge = Math.max(0, p.nudge - dt);
+    if (p.gloves > 0) { p.gloves -= dt; if (p.gloves <= 0) UI('msg', 'Gloves off: germs can contaminate your hands again.', 'warn'); }
+    if (p.washT > 0) { p.washT -= dt; if (Math.random() < 0.5) burst(p.x + 8, p.y + 10, '#9bd3ff', 1, 20); return; }
+
+    const tap = WR.Input ? WR.Input.takeTap() : null;
+    let want = WR.Input ? WR.Input.dir : null;
+    if (!want && tap && !p.moving) want = tap;
+    if (!want) p.lastBump = null;
+    let leftover = 0;
+    if (p.moving) {
+      p.anim += dt;
+      if (!p.slipping && want && want === OPP[p.dir] && !fogAt(p.tx, p.ty)) {
+        const ox = p.tx, oy = p.ty;
+        p.tx = p.nx; p.ty = p.ny; p.nx = ox; p.ny = oy; p.prog = 1 - p.prog; p.dir = want; p.face = want;
+      }
+      p.prog += playerSpeed() * dt;
+      if (p.prog >= 1) {
+        leftover = Math.min(0.5, p.prog - 1);
+        p.tx = p.nx; p.ty = p.ny; p.moving = false; p.prog = 0;
+        onArrive(p, leftover);
+      }
+    }
+    if (!p.moving && want && !p.slipping) {
+      p.face = want;
+      const [dx, dy] = DIRS[want];
+      const nx = p.tx + dx, ny = p.ty + dy;
+      if (passable(nx, ny)) startMove(p, want, leftover);
+      else {
+        const bk = key(nx, ny) + want;
+        if (p.lastBump !== bk) { p.lastBump = bk; p.nudge = 0.12; interact(nx, ny); }
+      }
+    }
+    if (!p.moving) p.anim = 0;
+    p.x = (p.tx + (p.nx - p.tx) * p.prog) * T;
+    p.y = (p.ty + (p.ny - p.ty) * p.prog) * T;
+    if (p.hands === 'contaminated' && Math.random() < dt * 6) burst(p.x + 8, p.y + 11, '#6dd36b', 1, 12);
+  }
+
+  function onArrive(p, leftover) {
+    // power-up pickup
+    const it = G.items.findIndex((i) => i.tx === p.tx && i.ty === p.ty);
+    if (it >= 0) collectPower(G.items.splice(it, 1)[0]);
+    // spills: slide one more tile
+    if (tileAt(p.tx, p.ty) === '~') {
+      const [dx, dy] = DIRS[p.dir];
+      if (passable(p.tx + dx, p.ty + dy)) {
+        if (!p.slipping) { sfx('slip'); hint('slip', 'Whoa, a spill! Wet floors make you slide. Fog it to clean it, because spills also breed germs.'); }
+        startMove(p, p.dir, leftover); p.slipping = true; return;
+      }
+    }
+    p.slipping = false;
+  }
+
+  function collectPower(item) {
+    const p = G.player;
+    const def = POWERUPS[item.type];
+    if (item.type === 'coffee') G.power.speed = Math.min(3, G.power.speed + 1);
+    if (item.type === 'fogger') G.power.foggers = Math.min(3, G.power.foggers + 1);
+    if (item.type === 'range') G.power.range = Math.min(5, G.power.range + 1);
+    if (item.type === 'gloves') p.gloves = 15;
+    sfx('power'); addScore(50, p.x + 4, p.y - 4, '#7ee8fa');
+    burst(p.x + 8, p.y + 8, '#ffe66d', 10, 50);
+    UI('msg', 'Power-up: ' + def.label, 'good');
+  }
+
+  // ------------------------------------------------------------------ FOGGERS & BLASTS
+  function placeFogger() {
+    const p = G.player;
+    if (G.state !== 'play' || p.washT > 0) return;
+    let tx = p.tx, ty = p.ty;
+    if (p.moving && p.prog > 0.5) { tx = p.nx; ty = p.ny; }
+    if (G.foggers.length >= G.power.foggers) { sfx('bump'); UI('msg', 'Fogger still running: wait for it to burst (more foggers hide in clutter).', 'info'); return; }
+    if (fogAt(tx, ty) || SOLID.has(tileAt(tx, ty))) return;
+    G.foggers.push({ tx, ty, fuse: 2.0, t: 0 });
+    sfx('place');
+    hint('fogplaced', 'Fogger placed! Step out of the cross. The disinfectant bursts in a + shape and clears germs, clutter and spills.');
+  }
+
+  /** Which tiles a fogger will reach (pure: used for the preview and for the blast). */
+  function blastReach(f) {
+    const tiles = [{ tx: f.tx, ty: f.ty, part: 'c', hit: tileAt(f.tx, f.ty) === '~' ? 'spill' : null }];
+    for (const d of Object.keys(DIRS)) {
+      const [dx, dy] = DIRS[d];
+      for (let r = 1; r <= G.power.range; r++) {
+        const x = f.tx + dx * r, y = f.ty + dy * r;
+        const ch = tileAt(x, y);
+        if (ch === 'c') { tiles.push({ tx: x, ty: y, part: 'end', d, hit: 'clutter' }); break; }
+        if (SOLID.has(ch)) break;
+        const other = fogAt(x, y);
+        if (other && other !== f) { tiles.push({ tx: x, ty: y, part: 'end', d, hit: 'fog', other }); break; }
+        tiles.push({ tx: x, ty: y, part: r === G.power.range ? 'end' : 'mid', d, hit: ch === '~' ? 'spill' : null });
+      }
+    }
+    return tiles;
+  }
+
+  function explode(f) {
+    const i = G.foggers.indexOf(f);
+    if (i < 0) return;
+    const tiles = blastReach(f);
+    G.foggers.splice(i, 1);
+    let changed = false;
+    for (const t of tiles) {
+      if (t.hit === 'clutter') { G.map[t.ty][t.tx] = '.'; changed = true; clutterCleared(t.tx, t.ty); }
+      else if (t.hit === 'fog') t.other.fuse = Math.min(t.other.fuse, 0.08);
+      else if (t.hit === 'spill') {
+        G.map[t.ty][t.tx] = '.'; delete G.spills[key(t.tx, t.ty)]; changed = true;
+        G.stats.spills++; addScore(15, t.tx * T + 2, t.ty * T, '#7ee8fa');
+      }
+    }
+    if (changed) G.staticDirty = true;
+    G.blasts.push({ tiles, t: 0.55, max: 0.55, keys: new Set(tiles.map((t) => key(t.tx, t.ty))) });
+    G.shake = 0.18;
+    sfx('blast');
+    tiles.forEach((t) => burst(t.tx * T + 8, t.ty * T + 8, '#e0fbff', 2, 30));
+  }
+
+  function clutterCleared(x, y) {
+    const s = G.stats;
+    s.clutter++; s.sinceDrop++;
+    addScore(10, x * T + 2, y * T, '#ffffff');
+    burst(x * T + 8, y * T + 8, '#cbd5e1', 8, 50);
+    const chance = s.sinceDrop >= 3 ? 1 : 0.35;
+    if (Math.random() < chance) {
+      s.sinceDrop = 0;
+      const pool = ['coffee', 'coffee', 'fogger', 'fogger', 'range', 'range', 'range', 'gloves', 'gloves'];
+      G.items.push({ tx: x, ty: y, type: WR.pick(pool), t: 0 });
+    }
+    hint('clutter', 'Corridor cleared. Clutter blocks evacuation routes, and some piles hide power-ups ☕ ➕ 🧤.');
+  }
+
+  function hitGerm(g) {
+    if (g.hitCd > 0) return;
+    if (g.kind === 'super' && g.hp > 1) {
+      g.hp--; g.hitCd = 0.8; sfx('shield');
+      burst(g.x + 8, g.y + 8, '#b06ad8', 8, 40);
+      floatText('1 MORE', g.x, g.y - 2, '#e9b8ff');
+      hint('super', 'Superbug! Antimicrobial resistance means it survives one fog. Hit it again.');
+      return;
+    }
+    G.germs.splice(G.germs.indexOf(g), 1);
+    G.stats.germs++;
+    addScore(g.kind === 'super' ? 60 : 25, g.x + 2, g.y, '#9be37f');
+    burst(g.x + 8, g.y + 8, g.kind === 'super' ? '#b06ad8' : '#6dd36b', 12, 55);
+    sfx('germ');
+  }
+
+  // ------------------------------------------------------------------ GERMS
+  function chooseDir(g) {
+    const opts = Object.keys(DIRS).filter((d) => passable(g.tx + DIRS[d][0], g.ty + DIRS[d][1]));
+    if (!opts.length) return null;
+    let choices = opts.filter((d) => d !== OPP[g.dir]);
+    if (!choices.length) choices = opts;
+    const chase = G.floor.chase + (g.kind === 'super' ? 0.25 : 0);
+    if (Math.random() < chase) {
+      const p = G.player;
+      choices.sort((a, b) => {
+        const da = Math.abs(g.tx + DIRS[a][0] - p.tx) + Math.abs(g.ty + DIRS[a][1] - p.ty);
+        const db = Math.abs(g.tx + DIRS[b][0] - p.tx) + Math.abs(g.ty + DIRS[b][1] - p.ty);
+        return da - db;
+      });
+      return choices[0];
+    }
+    if (choices.includes(g.dir) && Math.random() < 0.55) return g.dir;
+    return WR.pick(choices);
+  }
+
+  function updateGerms(dt) {
+    const p = G.player;
+    const base = G.floor.germSpeed * M().germSpeed;
+    for (const g of G.germs.slice()) {
+      g.hitCd = Math.max(0, g.hitCd - dt); g.anim += dt;
+      const speed = base * (g.kind === 'super' ? 1.25 : 1);
+      if (g.moving) {
+        if (fogAt(g.nx, g.ny) && g.prog < 0.5) {         // turn back from a fogger
+          const ox = g.tx, oy = g.ty; g.tx = g.nx; g.ty = g.ny; g.nx = ox; g.ny = oy; g.prog = 1 - g.prog; g.dir = OPP[g.dir];
+        }
+        g.prog += speed * dt;
+        if (g.prog >= 1) { g.tx = g.nx; g.ty = g.ny; g.moving = false; g.prog = 0; }
+      }
+      if (!g.moving) {
+        g.wait -= dt;
+        if (g.wait <= 0) {
+          const d = chooseDir(g);
+          if (d) { g.dir = d; g.nx = g.tx + DIRS[d][0]; g.ny = g.ty + DIRS[d][1]; g.moving = true; g.wait = Math.random() < 0.15 ? WR.rand(0.2, 0.6) : 0; }
+          else g.wait = 0.4;
+        }
+      }
+      g.x = (g.tx + (g.nx - g.tx) * g.prog) * T;
+      g.y = (g.ty + (g.ny - g.ty) * g.prog) * T;
+      // touch the nurse → contaminated hands
+      if (Math.abs(g.x - p.x) < 10 && Math.abs(g.y - p.y) < 10) contaminate(g);
+      if (!G.hintsShown.germ && Math.abs(g.tx - p.tx) + Math.abs(g.ty - p.ty) <= 4) {
+        hint('germ', 'Germ nearby! If it touches you, your hands get contaminated. Press SPACE to drop a disinfectant fogger.');
+      }
+    }
+  }
+
+  function contaminate(g) {
+    const p = G.player;
+    if (p.invuln > 0) return;
+    if (p.gloves > 0) { p.invuln = 1; sfx('shield'); floatText('GLOVES', p.x - 4, p.y - 6, '#9bd3ff'); return; }
+    p.invuln = 1.5;
+    if (g) { g.dir = OPP[g.dir]; }
+    if (p.hands !== 'contaminated') {
+      p.hands = 'contaminated'; G.stats.contam++;
+      sfx('contam');
+      UI('msg', 'Germ contact! Your hands are contaminated. Wash at a sink 🚰 before touching any patient.', 'bad');
+      hint('contam', 'Contaminated hands spread infection. Walk into a sink 🚰 to wash them before your next patient.');
+    }
+  }
+
+  // ------------------------------------------------------------------ PATIENTS & TASKS
+  function pickAcuity() {
+    const a = G.floor.acuity, r = Math.random();
+    if (r < a.red) return 'red';
+    if (r < a.red + a.yellow) return 'yellow';
+    return 'green';
+  }
+
+  function assignNeed(p, type, acuity, label) {
+    const dur = WR.ACUITY[acuity].dur / M().drain;
+    p.need = { type, acuity, stab: 100, dur, label: label || ITEMS[type].label, t0: G.time };
+    p.state = 'need'; p.alert = 1.2;
+    sfx('call');
+    const col = acuity === 'red' ? 'bad' : acuity === 'yellow' ? 'warn' : 'info';
+    UI('msg', `Bed ${p.bed} · ${p.name}: ${p.need.label} (${WR.ACUITY[acuity].label})`, col);
+    if (G.floorIdx === 0) hint('firstneed', `${p.name} in Bed ${p.bed} needs ${p.need.label}. Walk INTO ${ITEMS[type].from} to pick it up, then walk INTO the bed.`);
+    if (type === 'lab') hint('lab', 'Blood test: walk into the bed to draw the sample, then deliver it to the purple LAB counter before it expires.');
+  }
+
+  function startCode(p, fromNeed) {
+    p.state = 'code'; p.need = null; p.codeMax = 30 * M().code; p.codeT = p.codeMax; p.fromNeed = fromNeed;
+    G.stats.codesTotal++;
+    WR.Audio.play('code');
+    sfx('alarm');
+    UI('banner', `CODE BLUE · BED ${p.bed}`, 'red');
+    UI('msg', `CODE BLUE in Bed ${p.bed}! Push the red crash cart ⚡ to ${p.name}, fast.`, 'bad');
+    hint('code', 'Code Blue: walk into a red CRASH CART to grab it, then walk into the flashing bed before the timer runs out.');
+  }
+
+  function refreshMusic() {
+    if (G.state !== 'play') return;
+    const coding = G.patients.some((p) => p.state === 'code');
+    WR.Audio.play(coding ? 'code' : G.floor.music);
+  }
+
+  function transfer(p, why) {
+    if (G.player.carrying && G.player.carrying.pid === p.id) G.player.carrying = null;
+    p.state = 'gone'; p.need = null; p.readmitT = 14;
+    G.map[p.ty][p.tx] = 'b'; G.staticDirty = true;
+    G.stats.missed++;
+    sfx('sad');
+    UI('msg', why === 'code'
+      ? `Bed ${p.bed}: the crash cart did not arrive in time. ${p.name} was moved to the ICU team.`
+      : `Bed ${p.bed}: ${p.name} deteriorated while waiting. The Rapid Response Team moved them to ICU.`, 'bad');
+    floatText('TRANSFER', p.tx * T - 6, p.ty * T - 4, '#ff6b6b');
+    loseHeart();
+    refreshMusic();
+  }
+
+  // Bed turnover: housekeeping cleans the bed and a new patient is admitted
+  function admit(p) {
+    const used = new Set(G.patients.map((q) => q.name));
+    const free = G.floor.names.filter((n) => !used.has(n));
+    p.name = free.length ? WR.pick(free) : p.name;
+    p.cv = WR.bakeBed(true, G.theme.blanket, G.theme.blanketLight, WR.pick(WR.SKINS), WR.pick(WR.HAIRS));
+    p.state = 'idle'; p.cooldown = 3; p.need = null;
+    G.map[p.ty][p.tx] = 'B'; G.staticDirty = true;
+    UI('msg', `New admission: ${p.name} is settling into Bed ${p.bed}.`, 'info');
+  }
+
+  function loseHeart(n) {
+    if (!M().hearts) return;
+    G.hearts -= (n || 1);
+    UI('flash');
+    if (G.hearts <= 0) failFloor();
+  }
+
+  function updatePatients(dt) {
+    for (const p of G.patients) {
+      if (G.state !== 'play') return;
+      p.alert = Math.max(0, p.alert - dt);
+      p.happy = Math.max(0, p.happy - dt);
+      if (p.state === 'idle') p.cooldown -= dt;
+      else if (p.state === 'need') {
+        p.need.stab -= dt * 100 / p.need.dur;
+        if (p.need.stab <= 0) {
+          if (G.hasCart) {
+            UI('msg', `Bed ${p.bed}: ${p.name} deteriorated while waiting...`, 'bad');
+            startCode(p, true);
+          } else transfer(p, 'need');
+        }
+      } else if (p.state === 'code') {
+        p.codeT -= dt;
+        if (p.codeT <= 0) transfer(p, 'code');
+      } else if (p.state === 'gone') {
+        p.readmitT -= dt;
+        if (p.readmitT <= 0) admit(p);
+      }
+    }
+    // the sample in your hands is time-sensitive
+    const c = G.player.carrying;
+    if (c && c.type === 'sample') {
+      c.t -= dt;
+      if (c.t <= 0) {
+        const p = G.patients[c.pid];
+        G.player.carrying = null;
+        if (p && p.state === 'sample') { p.state = 'need'; p.alert = 1; }
+        sfx('wrong');
+        UI('msg', `The blood sample for Bed ${p ? p.bed : '?'} sat too long and degraded. Redraw it.`, 'bad');
+      }
+    }
+  }
+
+  function updateDirector(dt) {
+    const d = G.director, F = G.floor;
+    const active = G.patients.filter((p) => p.state === 'need' || p.state === 'sample' || p.state === 'code').length;
+    const regularDone = d.regularAssigned >= d.regularQuota;
+    // scheduled Code Blue events (also fired early if the floor is otherwise finished)
+    if (d.codeQueue.length && (G.time >= d.codeQueue[0] || (regularDone && active === 0 && G.time > 3))) {
+      const idle = G.patients.filter((p) => p.state === 'idle');
+      if (idle.length) { d.codeQueue.shift(); startCode(WR.pick(idle), false); }
+      else d.codeQueue[0] = G.time + 4;
+    }
+    // regular care requests
+    d.nextIn -= dt;
+    if (!regularDone && active === 0 && d.nextIn > 1.2) d.nextIn = 1.2;
+    if (!regularDone && d.nextIn <= 0) {
+      if (active < F.maxActive) {
+        const cand = G.patients.filter((p) => p.state === 'idle' && p.cooldown <= 0);
+        if (cand.length) {
+          const p = WR.pick(cand);
+          let type = WR.pick(F.needs), acu = pickAcuity();
+          if (d.firstNeed && G.floorIdx === 0) { type = 'meds'; acu = 'green'; }
+          d.firstNeed = false;
+          assignNeed(p, type, acu);
+          d.regularAssigned++;
+          d.nextIn = F.interval * M().interval * WR.rand(0.8, 1.2);
+        } else d.nextIn = 1;
+      } else d.nextIn = 1.5;
+    }
+    // random spills
+    if (F.spillEvery) {
+      d.spillIn -= dt;
+      if (d.spillIn <= 0) { d.spillIn = F.spillEvery * WR.rand(0.8, 1.2); makeSpill(); }
+    }
+    // all done → the elevator opens (Lode Runner's exit ladder)
+    const carryingSample = G.player.carrying && G.player.carrying.type === 'sample';
+    if (!G.elevatorOpen && regularDone && !d.codeQueue.length && active === 0 && !carryingSample) {
+      G.elevatorOpen = true;
+      sfx('ding');
+      UI('banner', 'ALL CARE DONE · TAKE THE ELEVATOR', 'green');
+      UI('msg', 'Every request is handled. Head to the elevator ➜ for handover.', 'good');
+    }
+  }
+
+  function makeSpill() {
+    const p = G.player;
+    if (Object.keys(G.spills).length >= 4) return;
+    const cands = [];
+    for (let y = 4; y <= 8; y++) for (let x = 1; x < COLS - 1; x++) {
+      if (G.map[y][x] !== '.' || fogAt(x, y)) continue;
+      if (Math.abs(x - p.tx) + Math.abs(y - p.ty) < 3) continue;
+      if (G.items.some((i) => i.tx === x && i.ty === y)) continue;
+      cands.push([x, y]);
+    }
+    if (!cands.length) return;
+    const [x, y] = WR.pick(cands);
+    G.map[y][x] = '~'; G.spills[key(x, y)] = { t: 0 }; G.staticDirty = true;
+    sfx('spill');
+    UI('msg', 'A visitor spilled a drink in the corridor: slip hazard, and germs breed in it. Fog it clean.', 'warn');
+  }
+
+  function updateSpills(dt) {
+    const F = G.floor;
+    for (const k in G.spills) {
+      const s = G.spills[k];
+      s.t += dt;
+      if (s.t >= F.germSpawn) {
+        s.t = 0;
+        const [x, y] = k.split(',').map(Number);
+        const p = G.player;
+        if (G.germs.length < F.maxGerms && !fogAt(x, y) && !(p.tx === x && p.ty === y)) {
+          G.germs.push(newGerm(x, y, false));
+          burst(x * T + 8, y * T + 8, '#6dd36b', 6, 30);
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ INTERACTION
+  function handHygieneCheck(p, x, y) {
+    const pl = G.player, s = G.stats;
+    s.contacts++;
+    let hai = false;
+    if (pl.hands === 'clean') {
+      s.clean++; addScore(50, x, y - 8, '#7ee8fa'); sfx('clean');
+      floatText('CLEAN', x - 2, y - 14, '#7ee8fa');
+    } else if (pl.hands === 'used') {
+      UI('msg', 'Tip: you went patient-to-patient without washing. Clean hands between patients (WHO moments 1 and 4).', 'warn');
+    } else {
+      hai = true; s.hai++;
+      const extra = G.floor.immuno ? 2 : 1;
+      addScore(-50 * extra, x, y - 8);
+      UI('msg', `Infection passed on! Contaminated hands gave ${p.name} a hospital-acquired infection (HAI).` + (G.floor.immuno ? ' Low immunity: double impact.' : ''), 'bad');
+      floatText('HAI!', x, y - 14, '#ff6b6b');
+      loseHeart(extra);
+    }
+    if (pl.hands !== 'contaminated') pl.hands = 'used';
+    hint('usedhands', 'After touching a patient your hands count as "used". Wash at a sink 🚰 before the next patient for a +50 clean-hands bonus.');
+    return hai;
+  }
+
+  function interact(x, y) {
+    const ch = tileAt(x, y), pl = G.player;
+    const carrying = pl.carrying;
+    if (STATION_ITEM[ch]) {
+      const item = STATION_ITEM[ch];
+      if (carrying && carrying.type === 'sample') { sfx('wrong'); UI('msg', 'You are holding a blood sample. Deliver it to the LAB first.', 'warn'); return; }
+      if (carrying && carrying.type === item) { UI('msg', `You already have ${ITEMS[item].label}.`, 'info'); return; }
+      pl.carrying = { type: item };
+      sfx('pickup');
+      burst(x * T + 8, y * T + 4, '#ffffff', 5, 30);
+      const wanted = G.patients.filter((p) => (p.state === 'need' && p.need.type === item) || (item === 'cart' && p.state === 'code'));
+      UI('msg', `Picked up ${ITEMS[item].emoji} ${ITEMS[item].label}` + (wanted.length ? ` for Bed ${wanted.map((p) => p.bed).join(', ')}.` : '. Nobody needs it right now.'), wanted.length ? 'good' : 'info');
+      return;
+    }
+    switch (ch) {
+      case 'L':
+        if (carrying && carrying.type === 'sample') {
+          const p = G.patients[carrying.pid];
+          pl.carrying = null;
+          if (p && p.state === 'sample') completeTask(p, x * T, y * T, 'Lab result back');
+        } else UI('msg', 'Laboratory: bring blood samples here, drawn at the bedside.', 'info');
+        return;
+      case 'H':
+        pl.hands = 'clean'; pl.washT = 0.45; G.stats.washes++;
+        sfx('wash'); burst(x * T + 8, y * T + 6, '#9bd3ff', 10, 35);
+        UI('msg', 'Hands clean 🧼 (about 20 seconds of soap in real life, or an alcohol rub).', 'good');
+        return;
+      case 'N': {
+        const list = G.patients.filter((p) => p.state === 'need' || p.state === 'code' || p.state === 'sample')
+          .sort((a, b) => order(a) - order(b))
+          .map((p) => p.state === 'code' ? `Bed ${p.bed} CODE BLUE` : p.state === 'sample' ? `Bed ${p.bed} sample → LAB` : `Bed ${p.bed} ${p.need.label} (${WR.ACUITY[p.need.acuity].label})`);
+        UI('msg', list.length ? 'Nurse station board: ' + list.join(' · ') : 'Nurse station board: no open requests. Nice work.', 'info');
+        return;
+      }
+      case 'E':
+        if (G.elevatorOpen) finishFloor();
+        else {
+          const left = G.director.quota - G.stats.done - G.stats.missed;
+          sfx('bump'); UI('msg', `Elevator locked until handover: ${left} care request${left === 1 ? '' : 's'} still open.`, 'info');
+        }
+        return;
+      case 'B': return bedInteract(x, y);
+      case 'b': UI('msg', 'Empty bed, freshly made.', 'info'); return;
+      case 'C': UI('msg', 'Waiting area chairs.', 'info'); return;
+      case 'c': sfx('bump'); hint('clutterbump', 'Clutter blocks the corridor. Clear it with a fogger (SPACE).'); return;
+      default: sfx('bump');
+    }
+  }
+  function order(p) { return p.state === 'code' ? -1 : p.state === 'sample' ? 3 : ({ red: 0, yellow: 1, green: 2 })[p.need.acuity]; }
+
+  function bedInteract(x, y) {
+    const p = patientAt(x, y), pl = G.player, c = pl.carrying;
+    if (!p) return;
+    const px = x * T, py = y * T;
+    if (p.state === 'idle') { UI('msg', `${p.name} is resting comfortably.`, 'info'); return; }
+    if (p.state === 'sample') { UI('msg', `Bed ${p.bed}: sample already drawn. Take it to the LAB.`, 'info'); return; }
+    if (p.state === 'code') {
+      if (c && c.type === 'cart') {
+        pl.carrying = null;
+        G.stats.codesSaved++;
+        addScore(500, px - 2, py - 10, '#ffe66d');
+        UI('banner', 'PATIENT STABILISED', 'green');
+        UI('msg', `ROSC! Return of circulation. Great teamwork, ${p.name} is stable.`, 'good');
+        completeTask(p, px, py, null, true);
+        refreshMusic();
+      } else { sfx('wrong'); UI('msg', `CODE BLUE: bring the red crash cart ⚡ to Bed ${p.bed}!`, 'bad'); }
+      return;
+    }
+    // state === 'need'
+    const need = p.need;
+    if (need.type === 'lab') {
+      if (c && c.type === 'sample') { UI('msg', 'Deliver the sample you are holding to the LAB first.', 'warn'); return; }
+      if (c) UI('msg', `Put down ${ITEMS[c.type].label} to free your hands. Drawing blood for Bed ${p.bed}.`, 'info');
+      const hai = handHygieneCheck(p, px, py);
+      pl.carrying = { type: 'sample', pid: p.id, t: 40 * M().sample, max: 40 * M().sample };
+      p.state = 'sample';
+      sfx('pickup');
+      UI('msg', `Sample drawn and labelled for Bed ${p.bed}. Take it to the purple LAB counter.`, 'good');
+      if (hai) queueInfection(p);
+      return;
+    }
+    if (c && c.type === need.type) {
+      const hai = handHygieneCheck(p, px, py);
+      pl.carrying = null;
+      UI('msg', `✓ ${need.label} given to ${p.name} (Bed ${p.bed}). Right patient, right item.`, 'good');
+      completeTask(p, px, py);
+      if (hai) queueInfection(p);
+      return;
+    }
+    if (c) {
+      G.stats.wrong++; sfx('wrong'); addScore(-20, px, py - 8);
+      UI('msg', `Wrong item: Bed ${p.bed} needs ${ITEMS[need.type].emoji} ${need.label}, not ${ITEMS[c.type].label}. Right patient, right drug!`, 'bad');
+      return;
+    }
+    UI('msg', `Bed ${p.bed} · ${p.name} needs ${ITEMS[need.type].emoji} ${need.label}. Get it from ${ITEMS[need.type].from}.`, 'info');
+  }
+
+  function queueInfection(p) {
+    // the HAI becomes an extra job: antibiotics
+    p.pendingHAI = true;
+  }
+
+  function completeTask(p, px, py, label, wasCode) {
+    const s = G.stats;
+    s.done++;
+    if (!wasCode && p.need) {
+      const pts = WR.ACUITY[p.need.acuity].pts + Math.round(p.need.stab);
+      s.resp.push(G.time - p.need.t0);
+      addScore(pts, px - 2, py - 10);
+    } else if (p.state === 'sample') {
+      addScore(150, px - 2, py - 10);
+    }
+    sfx('treat');
+    burst(px + 8, py + 4, '#ff7eb6', 8, 30);
+    if (label) UI('msg', `${label} for Bed ${p.bed}. ✓`, 'good');
+    p.state = 'idle'; p.need = null; p.happy = 2; p.cooldown = WR.rand(5, 9);
+    if (p.pendingHAI) {
+      p.pendingHAI = false;
+      G.director.quota++;
+      assignNeed(p, 'meds', 'yellow', 'Antibiotics (infection)');
+    }
+  }
+
+  // ------------------------------------------------------------------ FLOOR END
+  function computeReport() {
+    const s = G.stats;
+    const compliance = s.contacts ? s.clean / s.contacts : 1;
+    const avgResp = s.resp.length ? s.resp.reduce((a, b) => a + b, 0) / s.resp.length : 0;
+    return { compliance, avgResp, stats: s, floor: G.floor, time: G.time, hearts: G.hearts, mode: G.mode };
+  }
+
+  function finishFloor() {
+    if (G.state !== 'play') return;
+    G.state = 'report';
+    const r = computeReport();
+    const s = G.stats;
+    r.stars = 1 + (r.compliance >= 0.8 ? 1 : 0) + (s.missed === 0 && s.hai === 0 ? 1 : 0);
+    r.clearBonus = 300 + (M().hearts ? Math.max(0, G.hearts) * 100 : 0);
+    G.score += r.clearBonus;
+    r.floorScore = G.score - G.floorScore0;
+    r.total = G.score;
+    WR.Save.recordFloor(G.floorIdx, r.stars, G.score);
+    sfx('ding');
+    WR.Audio.play('clear');
+    UI('showReport', r);
+  }
+
+  function failFloor() {
+    if (G.state !== 'play') return;
+    G.state = 'fail';
+    const r = computeReport();
+    WR.Audio.play('fail');
+    UI('showFail', r);
+  }
+
+  // ------------------------------------------------------------------ FX
+  function updateFx(dt) {
+    for (const pt of G.particles) { pt.life -= dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 60 * dt; }
+    G.particles = G.particles.filter((pt) => pt.life > 0);
+    for (const f of G.floats) { f.life -= dt; f.y -= 14 * dt; }
+    G.floats = G.floats.filter((f) => f.life > 0);
+    for (const it of G.items) it.t += dt;
+    G.shake = Math.max(0, G.shake - dt);
+    if (G.elevatorOpen) G.elevAnim = Math.min(1, G.elevAnim + dt * 1.5);
+  }
+
+  // ------------------------------------------------------------------ MAIN UPDATE
+  function update(dt) {
+    if (G.state !== 'play') { updateFx(dt); G.titleT += dt; return; }
+    G.time += dt;
+    if (WR.Input && WR.Input.take('fog')) placeFogger();
+    updatePlayer(dt);
+    if (G.state !== 'play') return;
+    updateGerms(dt);
+    for (const f of G.foggers.slice()) { f.fuse -= dt; f.t += dt; if (f.fuse <= 0) explode(f); }
+    for (const b of G.blasts) {
+      b.t -= dt;
+      for (const g of G.germs.slice()) {
+        if (b.keys.has(key(Math.round(g.x / T), Math.round(g.y / T)))) hitGerm(g);
+      }
+    }
+    G.blasts = G.blasts.filter((b) => b.t > 0);
+    updatePatients(dt);
+    if (G.state !== 'play') return;
+    updateDirector(dt);
+    updateSpills(dt);
+    updateFx(dt);
+  }
+
+  // ------------------------------------------------------------------ PUBLIC API
+  WR.Game = {
+    G, update, loadFloor, placeFogger, blastReach,
+    prepareTitle() { loadFloor(0, true); G.state = 'title'; G.titleT = 0; },
+    newRun(mode, floorIdx) {
+      G.mode = mode; G.score = 0; G.power = { foggers: 1, range: 2, speed: 0 };
+      loadFloor(floorIdx || 0);
+    },
+    beginPlay() {
+      G.state = 'play';
+      WR.Audio.play('start', () => { if (G.state === 'play') refreshMusic(); });
+    },
+    retryFloor() {
+      G.score = G.floorScore0; G.power = Object.assign({}, G.powerAtStart);
+      loadFloor(G.floorIdx);
+    },
+    nextFloor() {
+      if (G.floorIdx + 1 < WR.FLOORS.length) { loadFloor(G.floorIdx + 1); return true; }
+      G.state = 'complete';
+      return false;
+    },
+    pause(on) {
+      if (on && G.state === 'play') { G.state = 'paused'; return true; }
+      if (!on && G.state === 'paused') { G.state = 'play'; return true; }
+      return false;
+    },
+    activeRequests() {
+      return G.patients.filter((p) => p.state === 'need' || p.state === 'code' || p.state === 'sample');
+    }
+  };
+
+  // Test / debug hooks (harmless; used by the automated tests)
+  WR.debug = {
+    G,
+    finishAll() {
+      G.director.regularAssigned = G.director.regularQuota; G.director.codeQueue = [];
+      for (const p of G.patients) if (p.state !== 'idle' && p.state !== 'gone') { p.state = 'idle'; p.need = null; G.stats.done++; }
+      G.player.carrying = null;
+    },
+    teleport(x, y) { const p = G.player; p.tx = p.nx = x; p.ty = p.ny = y; p.moving = false; p.prog = 0; p.x = x * T; p.y = y * T; },
+    interact, explode, assignNeed, startCode
+  };
+})(window.WR);
+
+</script>
+<script>
+/* 06_render.js */
+/* =========================================================================
+   WARD RUNNER · 06 · Renderer (canvas 336x208, scaled up with crisp pixels)
+   ========================================================================= */
+'use strict';
+(function (WR) {
+  const T = WR.TILE, COLS = WR.COLS, ROWS = WR.ROWS;
+  const OUT = '#1a1c2c';
+  let cv, ctx, st, stx, lc, lcx;
+  const G = WR.G;
+
+  function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+  function floorType(x, y) {
+    if (y === 1 || y === 2 || y === 10 || y === 11) return 'room';
+    return 'corr';
+  }
+  function isWall(x, y) {
+    if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return true;
+    const ch = G.map[y][x];
+    return ch === '#' || ch === 'E';
+  }
+
+  // ------------------------------------------------------------------ STATIC LAYER
+  function bakeStatic() {
+    const TP = WR.TilePaint, th = G.theme;
+    stx.clearRect(0, 0, WR.W, WR.H);
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const ch = G.map[y][x], px = x * T, py = y * T;
+        if (ch === '#' || ch === 'E') {
+          const below = (y + 1 < ROWS && !isWall(x, y + 1)) ? (floorType(x, y + 1) === 'corr' && G.map[y + 1][x] !== 'd' ? 'corridor' : 'room') : null;
+          TP.wall(stx, px, py, x, y, th, isWall, below);
+          continue;
+        }
+        if (ch === 'd') { TP.door(stx, px, py, x, y, th); continue; }
+        if (floorType(x, y) === 'room') TP.room(stx, px, py, x, y, th);
+        else TP.corridor(stx, px, py, x, y, th);
+        switch (ch) {
+          case 'c': TP.clutter(stx, px, py, th.clutter, x, y); break;
+          case '~': TP.spill(stx, px, py, x, y); break;
+          case 'B': {
+            const p = G.patients.find((q) => q.tx === x && q.ty === y);
+            stx.drawImage(p ? p.cv : G.emptyBedCv, px, py);
+            break;
+          }
+          case 'b': stx.drawImage(G.emptyBedCv, px, py); break;
+          case 'C': TP.chairs(stx, px, py); break;
+          case '*': TP.plant(stx, px, py); break;
+          case '|': TP.curtain(stx, px, py, th); break;
+          case 'P': case 'I': case 'W': case 'O': case 'L': case 'X': case 'H': case 'N':
+            TP.station(stx, px, py, ch); break;
+        }
+      }
+    }
+    G.staticDirty = false;
+  }
+
+  // ------------------------------------------------------------------ DYNAMIC PIECES
+  function drawElevator(t) {
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      if (G.map[y][x] !== 'E') continue;
+      const px = x * T, py = y * T, a = G.elevAnim;
+      ctx.fillStyle = OUT; ctx.fillRect(px + 1, py, 14, 16);
+      ctx.fillStyle = '#fde68a'; ctx.fillRect(px + 2, py + 2, 12, 14);          // lit interior
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(px + 2, py + 13, 12, 3);
+      const w = Math.round(6 * (1 - a));
+      ctx.fillStyle = '#b8c4d2'; ctx.fillRect(px + 2, py + 2, w, 14); ctx.fillRect(px + 14 - w, py + 2, w, 14);
+      ctx.fillStyle = '#e2e8f0'; if (w > 1) { ctx.fillRect(px + 3, py + 3, 1, 10); ctx.fillRect(px + 15 - w, py + 3, 1, 10); }
+      ctx.fillStyle = '#64748b'; if (w > 0) { ctx.fillRect(px + 1 + w, py + 2, 1, 14); ctx.fillRect(px + 14 - w, py + 2, 1, 14); }
+      // indicator light + LIFT sign on the wall above
+      const on = G.elevatorOpen;
+      ctx.fillStyle = on ? (Math.floor(t * 4) % 2 ? '#22c55e' : '#86efac') : '#ef4444';
+      ctx.fillRect(px + 6, py, 4, 2);
+      WR.drawText(ctx, 'LIFT', px + 1, py - 9, on ? '#16a34a' : '#64748b');
+      if (on) {                                                             // bouncing arrow
+        const bx = px - 13 + Math.round(Math.sin(t * 8) * 2);
+        WR.drawText(ctx, '>>', bx, py + 5, '#16a34a', 1, '#ffffff');
+      }
+    }
+  }
+
+  function pulseRect(x, y, color, t) {
+    const a = 0.45 + 0.4 * Math.sin(t * 7);
+    ctx.globalAlpha = a; ctx.fillStyle = color;
+    ctx.fillRect(x - 1, y - 1, 18, 1); ctx.fillRect(x - 1, y + 16, 18, 1);
+    ctx.fillRect(x - 1, y - 1, 1, 18); ctx.fillRect(x + 16, y - 1, 1, 18);
+    ctx.globalAlpha = 1;
+  }
+
+  // Gentle guidance: glow what you need next (easy-pace assist)
+  function drawGuides(t) {
+    const pl = G.player, c = pl.carrying;
+    const act = WR.Game.activeRequests();
+    if (!act.length) return;
+    const STATION = { meds: 'P', iv: 'I', dressing: 'W', oxygen: 'O' };
+    const glowChars = new Set(), glowBeds = [];
+    if (!c) {
+      for (const p of act) {
+        if (p.state === 'code') glowChars.add('X');
+        else if (p.state === 'need' && STATION[p.need.type]) glowChars.add(STATION[p.need.type]);
+        else if (p.state === 'need' && p.need.type === 'lab') glowBeds.push(p);
+      }
+    } else if (c.type === 'sample') glowChars.add('L');
+    else {
+      for (const p of act) {
+        if ((p.state === 'need' && p.need.type === c.type) || (c.type === 'cart' && p.state === 'code')) glowBeds.push(p);
+      }
+    }
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (glowChars.has(G.map[y][x])) pulseRect(x * T, y * T, '#facc15', t);
+    for (const p of glowBeds) pulseRect(p.tx * T, p.ty * T, '#facc15', t);
+  }
+
+  function drawSpillBubbles(t) {
+    for (const k in G.spills) {
+      const s = G.spills[k];
+      const frac = s.t / G.floor.germSpawn;
+      if (frac < 0.65) continue;
+      const [x, y] = k.split(',').map(Number);
+      ctx.fillStyle = '#6dd36b';
+      for (let i = 0; i < 3; i++) {
+        const ph = (t * 1.5 + i * 0.33) % 1;
+        ctx.fillRect(x * T + 4 + i * 3, y * T + 10 - Math.round(ph * 8), 1, 1);
+      }
+    }
+  }
+
+  function drawItems(t) {
+    for (const it of G.items) {
+      const px = it.tx * T, py = it.ty * T;
+      const bob = Math.round(Math.sin(t * 5 + it.tx) * 1.5);
+      ctx.fillStyle = OUT; ctx.fillRect(px + 2, py + 2 + bob, 12, 12);
+      ctx.fillStyle = Math.floor(t * 6) % 2 ? '#fef08a' : '#fde047'; ctx.fillRect(px + 3, py + 3 + bob, 10, 10);
+      ctx.drawImage(WR.SPR.icon[WR.POWERUPS[it.type].icon], px + 4, py + 4 + bob);
+    }
+  }
+
+  // Faint preview of the + blast zone (easy-pace helper; also shows a fogger hidden under the nurse)
+  function drawBlastPreview(t) {
+    for (const f of G.foggers) {
+      const urgency = 1 - WR.clamp(f.fuse / 2, 0, 1);
+      ctx.fillStyle = `rgba(56,214,240,${0.10 + 0.16 * urgency + 0.06 * Math.sin(t * 12)})`;
+      for (const tl of WR.Game.blastReach(f)) ctx.fillRect(tl.tx * T + 1, tl.ty * T + 1, 14, 14);
+    }
+  }
+
+  function drawFoggers(t) {
+    for (const f of G.foggers) {
+      const px = f.tx * T, py = f.ty * T;
+      const squash = Math.sin(f.t * (6 + (2 - f.fuse) * 10)) > 0 ? 1 : 0;
+      ctx.fillStyle = 'rgba(20,28,45,0.25)'; ctx.fillRect(px + 4, py + 14, 8, 2);
+      ctx.drawImage(WR.SPR.fogger, px, py - squash);
+      if (Math.sin(f.t * (8 + (2 - f.fuse) * 14)) > 0) { ctx.fillStyle = '#ef4444'; ctx.fillRect(px + 7, py + 2 - squash, 2, 1); }
+      if (Math.random() < 0.3) G.particles.push({ x: px + 8, y: py + 2, vx: WR.rand(-6, 6), vy: -12, life: 0.4, color: '#e0fbff', size: 1 });
+    }
+  }
+
+  function drawBlasts() {
+    for (const b of G.blasts) {
+      const k = b.t / b.max;
+      for (const tl of b.tiles) {
+        const px = tl.tx * T, py = tl.ty * T;
+        ctx.fillStyle = `rgba(110,231,249,${0.25 + 0.45 * k})`;
+        ctx.fillRect(px, py, 16, 16);
+        const horiz = tl.d === 'left' || tl.d === 'right';
+        const w = Math.max(2, Math.round(10 * k));
+        const half = Math.floor((16 - w) / 2);
+        ctx.fillStyle = `rgba(224,251,255,${0.5 + 0.5 * k})`;
+        if (tl.part === 'c') { ctx.fillRect(px + half, py, w, 16); ctx.fillRect(px, py + half, 16, w); }
+        else if (horiz) ctx.fillRect(px + (tl.part === 'end' && tl.d === 'left' ? 3 : 0), py + half, tl.part === 'end' ? 13 : 16, w);
+        else ctx.fillRect(px + half, py + (tl.part === 'end' && tl.d === 'up' ? 3 : 0), w, tl.part === 'end' ? 13 : 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(px + ((tl.tx * 7 + Math.floor(k * 10)) % 13) + 1, py + ((tl.ty * 5 + Math.floor(k * 13)) % 13) + 1, 2, 2);
+      }
+    }
+  }
+
+  function drawShadow(x, y) { ctx.fillStyle = 'rgba(20,28,45,0.22)'; ctx.fillRect(x + 3, y + 14, 10, 2); }
+
+  function drawPlayer(t) {
+    const p = G.player;
+    const set = p.hands === 'contaminated' ? WR.SPR.nurseGerm : WR.SPR.nurse;
+    const frames = set[p.face] || set.down;
+    const idx = p.moving ? Math.floor(p.anim * 9) % 4 : 0;
+    let x = Math.round(p.x), y = Math.round(p.y) - (idx % 2 === 1 ? 1 : 0);
+    if (p.nudge > 0) { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[p.face]; x += d[0] * 2; y += d[1] * 2; }
+    drawShadow(Math.round(p.x), Math.round(p.y));
+    const flicker = p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0;
+    if (!flicker) ctx.drawImage(frames[idx], x, y - 1);
+    if (p.gloves > 0) {                                    // glove shield sparkles
+      for (let i = 0; i < 4; i++) {
+        const a = t * 4 + i * Math.PI / 2;
+        ctx.fillStyle = '#9bd3ff';
+        ctx.fillRect(x + 8 + Math.round(Math.cos(a) * 9), y + 8 + Math.round(Math.sin(a) * 9), 1, 1);
+      }
+    }
+  }
+
+  function drawGerms(g) {
+    const frames = g.kind === 'super' ? WR.SPR.superbug : WR.SPR.germ;
+    const f = frames[Math.floor(g.anim * 4) % 2];
+    const x = Math.round(g.x), y = Math.round(g.y) + (Math.floor(g.anim * 4) % 2);
+    drawShadow(Math.round(g.x), Math.round(g.y));
+    if (g.hitCd > 0 && Math.floor(g.hitCd * 16) % 2) return;
+    ctx.drawImage(f, x, y - 1);
+    if (g.kind === 'super' && g.hp > 1) {
+      ctx.fillStyle = '#ffe66d';
+      for (let i = 0; i < 6; i++) {
+        const a = g.anim * 2 + i * Math.PI / 3;
+        ctx.fillRect(x + 8 + Math.round(Math.cos(a) * 8), y + 8 + Math.round(Math.sin(a) * 8), 1, 1);
+      }
+    }
+  }
+
+  function bubble(x, y, border, iconCv) {
+    ctx.fillStyle = OUT; ctx.fillRect(x, y, 12, 12); ctx.fillRect(x + 5, y + 12, 2, 2);
+    ctx.fillStyle = border; ctx.fillRect(x + 1, y + 1, 10, 10); ctx.fillRect(x + 5, y + 11, 2, 1);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 2, y + 2, 8, 8);
+    if (iconCv) ctx.drawImage(iconCv, x + 2, y + 2);
+  }
+  function bar(x, y, frac, color) {
+    ctx.fillStyle = OUT; ctx.fillRect(x, y, 14, 3);
+    ctx.fillStyle = '#334155'; ctx.fillRect(x + 1, y + 1, 12, 1);
+    ctx.fillStyle = color; ctx.fillRect(x + 1, y + 1, Math.max(0, Math.round(12 * WR.clamp(frac, 0, 1))), 1);
+  }
+
+  function drawPatientOverlays(t) {
+    const I = WR.SPR.icon;
+    for (const p of G.patients) {
+      const px = p.tx * T, py = p.ty * T;
+      const bounce = p.alert > 0 ? -Math.round(Math.abs(Math.sin(p.alert * 10)) * 3) : 0;
+      if (p.state === 'need') {
+        const acu = WR.ACUITY[p.need.acuity];
+        const st = p.need.stab;
+        const border = (p.need.acuity === 'red' && Math.floor(t * 5) % 2) ? '#ffffff' : acu.color;
+        bubble(px + 2, py - 12 + bounce, border, I[WR.ITEMS[p.need.type].icon]);
+        bar(px + 1, py + 13, st / 100, st > 60 ? '#22c55e' : st > 30 ? '#f5b301' : '#ef4444');
+      } else if (p.state === 'sample') {
+        bubble(px + 2, py - 12, '#a855f7', I.check);
+        WR.drawText(ctx, 'LAB', px + 2, py + 11, Math.floor(t * 3) % 2 ? '#7c3aed' : '#ffffff', 1, OUT);
+      } else if (p.state === 'code') {
+        if (Math.floor(t * 6) % 2) { ctx.fillStyle = 'rgba(239,68,68,0.45)'; ctx.fillRect(px, py, 16, 16); }
+        bubble(px + 2, py - 12 - (Math.floor(t * 6) % 2), '#ef4444', I.heart);
+        bar(px + 1, py + 13, p.codeT / p.codeMax, '#ef4444');
+      } else if (p.happy > 0) {
+        const yy = py - 4 - Math.round((2 - p.happy) * 6);
+        ctx.globalAlpha = Math.min(1, p.happy);
+        ctx.fillStyle = '#ff7eb6'; ctx.fillRect(px + 6, yy, 2, 2); ctx.fillRect(px + 9, yy, 2, 2); ctx.fillRect(px + 6, yy + 1, 5, 2); ctx.fillRect(px + 7, yy + 3, 3, 1);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  function drawCarry() {
+    const p = G.player, c = p.carrying;
+    if (!c) return;
+    const x = Math.round(p.x) + 3, y = Math.round(p.y) - 11;
+    ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - 1, 12, 12);
+    ctx.fillStyle = c.type === 'sample' ? '#ede4fb' : '#ffffff'; ctx.fillRect(x, y, 10, 10);
+    ctx.drawImage(WR.SPR.icon[WR.ITEMS[c.type].icon], x + 1, y + 1);
+    if (c.type === 'sample') {                                   // sample freshness bar
+      ctx.fillStyle = OUT; ctx.fillRect(x - 1, y + 11, 12, 3);
+      ctx.fillStyle = c.t / c.max > 0.35 ? '#a855f7' : '#ef4444';
+      ctx.fillRect(x, y + 12, Math.round(10 * c.t / c.max), 1);
+    }
+  }
+
+  function drawParticles() {
+    for (const pt of G.particles) {
+      ctx.globalAlpha = WR.clamp(pt.life * 2, 0, 1);
+      ctx.fillStyle = pt.color; ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+    for (const f of G.floats) {
+      ctx.globalAlpha = WR.clamp(f.life * 2, 0, 1);
+      WR.drawText(ctx, f.text, f.x, f.y, f.color, 1, OUT);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function hole(x, y, r) {
+    const g = lcx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.6, 'rgba(0,0,0,0.85)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    lcx.fillStyle = g; lcx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  function drawNight(t) {
+    lcx.globalCompositeOperation = 'source-over';
+    lcx.clearRect(0, 0, WR.W, WR.H);
+    lcx.fillStyle = 'rgba(5,8,34,0.74)'; lcx.fillRect(0, 0, WR.W, WR.H);
+    lcx.globalCompositeOperation = 'destination-out';
+    const p = G.player;
+    hole(p.x + 8, p.y + 8, 62);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const ch = G.map[y][x];
+      if (ch === 'N') hole(x * T + 8, y * T + 8, 36);
+      else if (ch === 'H' || ch === 'X' || 'PIWOL'.includes(ch)) hole(x * T + 8, y * T + 8, 16);
+      else if (ch === 'E') hole(x * T + 8, y * T + 8, G.elevatorOpen ? 40 : 18);
+    }
+    for (const q of G.patients) {
+      if (q.state === 'need' || q.state === 'sample') hole(q.tx * T + 8, q.ty * T + 4, 24);
+      if (q.state === 'code') hole(q.tx * T + 8, q.ty * T + 8, 34);
+    }
+    for (const f of G.foggers) hole(f.tx * T + 8, f.ty * T + 8, 18);
+    for (const b of G.blasts) for (const tl of b.tiles) hole(tl.tx * T + 8, tl.ty * T + 8, 14);
+    ctx.drawImage(lc, 0, 0);
+    // glowing call lights
+    ctx.globalCompositeOperation = 'lighter';
+    for (const q of G.patients) {
+      if (q.state !== 'need' && q.state !== 'code') continue;
+      const col = q.state === 'code' ? '#ef4444' : WR.ACUITY[q.need.acuity].color;
+      ctx.globalAlpha = 0.25 + 0.2 * Math.sin(t * 5 + q.id);
+      ctx.fillStyle = col; ctx.fillRect(q.tx * T - 2, q.ty * T - 2, 20, 20);
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // ------------------------------------------------------------------ TITLE SCREEN
+  function drawTitle(t) {
+    ctx.drawImage(st, 0, 0);
+    ctx.fillStyle = 'rgba(8,14,30,0.78)'; ctx.fillRect(0, 0, WR.W, WR.H);
+    // logo (5x7 font, two-tone, drop shadow)
+    const title = 'WARD RUNNER', sc = 3, w = WR.bigW(title, sc);
+    const x0 = Math.round((WR.W - w) / 2) + 8, y0 = 12;
+    WR.drawBig(ctx, title, x0, y0, '#2ec4b6', sc, '#04121f');
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, y0 + 4 * sc, WR.W, 3 * sc); ctx.clip();
+    WR.drawBig(ctx, title, x0, y0, '#a7f3d0', sc);
+    ctx.restore();
+    const sub = 'HOSPITAL SHIFT', w2 = WR.bigW(sub, 2);
+    WR.drawBig(ctx, sub, Math.round((WR.W - w2) / 2) + 8, y0 + 27, '#ffe66d', 2, '#04121f');
+    // first-aid badge: white cross on green (a red cross on white is a protected emblem)
+    const cx = x0 - 20, cy = y0 + 3;
+    ctx.fillStyle = '#2f8f46'; ctx.fillRect(cx, cy, 14, 14);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(cx + 5, cy + 2, 4, 10); ctx.fillRect(cx + 2, cy + 5, 10, 4);
+    // parade: nurse with an IV bag, chased by germs, chasing back with a fogger
+    const lane = 70, span = WR.W + 120;
+    const phase = (t * 46) % span;
+    const forward = Math.floor((t * 46) / span) % 2 === 0;
+    const nx = forward ? phase - 40 : WR.W + 40 - phase;
+    const frames = WR.SPR.nurse[forward ? 'right' : 'left'];
+    ctx.drawImage(frames[Math.floor(t * 9) % 4], Math.round(nx), lane - (Math.floor(t * 9) % 2));
+    ctx.drawImage(WR.SPR.icon.iv, Math.round(nx) + 4, lane - 10);
+    for (let i = 0; i < 3; i++) {
+      const gx = forward ? nx - 28 - i * 20 : nx + 28 + i * 20;
+      const sp = i === 2 ? WR.SPR.superbug : WR.SPR.germ;
+      ctx.drawImage(sp[Math.floor(t * 4 + i) % 2], Math.round(gx), lane + (Math.floor(t * 4 + i) % 2));
+    }
+    ctx.fillStyle = 'rgba(46,196,182,0.35)'; ctx.fillRect(0, lane + 17, WR.W, 1);
+  }
+
+  // ------------------------------------------------------------------ MAIN DRAW
+  WR.Render = {
+    init(canvas) {
+      cv = canvas; ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+      st = makeCanvas(WR.W, WR.H); stx = st.getContext('2d');
+      lc = makeCanvas(WR.W, WR.H); lcx = lc.getContext('2d');
+    },
+    draw(t) {
+      if (!G.map) return;
+      if (G.staticDirty) bakeStatic();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = G.theme.bg; ctx.fillRect(0, 0, WR.W, WR.H);
+      if (G.state === 'title' || G.state === 'help') { drawTitle(t); return; }
+      const sh = G.shake > 0 ? Math.round(WR.rand(-1, 1) * 2) : 0;
+      ctx.setTransform(1, 0, 0, 1, sh, sh ? Math.round(WR.rand(-1, 1)) : 0);
+      ctx.drawImage(st, 0, 0);
+      drawSpillBubbles(t);
+      drawElevator(t);
+      if (G.state === 'play' || G.state === 'paused') drawGuides(t);
+      drawItems(t);
+      drawBlastPreview(t);
+      drawFoggers(t);
+      drawBlasts();
+      const ents = G.germs.map((g) => ({ y: g.y, g })).concat([{ y: G.player.y + 0.5, p: true }]).sort((a, b) => a.y - b.y);
+      for (const e of ents) e.p ? drawPlayer(t) : drawGerms(e.g);
+      if (G.theme.night) drawNight(t);
+      if (G.state !== 'intro') drawPatientOverlays(t);
+      drawCarry();
+      drawParticles();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (G.state === 'intro' || G.state === 'paused' || G.state === 'report' || G.state === 'fail' || G.state === 'complete') {
+        ctx.fillStyle = 'rgba(8,14,30,0.55)'; ctx.fillRect(0, 0, WR.W, WR.H);
+      }
+    }
+  };
+})(window.WR);
+
+</script>
+<script>
+/* 07_ui_input.js */
+/* =========================================================================
+   WARD RUNNER · 07 · HUD, screens, saving, keyboard + touch input, main loop
+   ========================================================================= */
+'use strict';
+(function (WR) {
+  const G = WR.G;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+  // ------------------------------------------------------------------ SAVE (browser storage, optional)
+  const SAVE_KEY = 'wardRunner.v1';
+  const save = { unlocked: 1, best: {}, hiscore: 0, mode: 'relaxed', music: true, sfx: true };
+  try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* storage unavailable */ }
+  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } }
+  WR.Save = {
+    data: save, persist,
+    recordFloor(idx, stars, score) {
+      save.unlocked = Math.max(save.unlocked, Math.min(WR.FLOORS.length, idx + 2));
+      save.best[idx] = Math.max(save.best[idx] || 0, stars);
+      save.hiscore = Math.max(save.hiscore, score);
+      persist();
+    }
+  };
+
+  // ------------------------------------------------------------------ INPUT
+  const KEYDIR = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  const held = [];
+  const actions = new Set();
+  let touchDir = null;
+  let tapDir = null;            // a quick tap is never lost, even if released before the next frame
+  WR.Input = {
+    get dir() { return touchDir || held[held.length - 1] || null; },
+    takeTap() { const d = tapDir; tapDir = null; return d; },
+    take(a) { if (actions.has(a)) { actions.delete(a); return true; } return false; },
+    clear() { held.length = 0; actions.clear(); touchDir = null; tapDir = null; }
+  };
+
+  // ------------------------------------------------------------------ UI STATE
+  let titleFloor = 0;
+  let bannerT = 0, flashT = 0;
+  const msgLog = [];
+  let coachTimer = null;
+  const hudCache = {};
+
+  function setHTML(el, html) { if (hudCache[el.id] !== html) { hudCache[el.id] = html; el.innerHTML = html; } }
+
+  const UI = {
+    msg(text, kind) {
+      msgLog.unshift({ text, kind: kind || 'info' });
+      msgLog.length = Math.min(msgLog.length, 3);
+      $('ticker').innerHTML = msgLog.map((m, i) => `<div class="line msg-${m.kind}${i ? ' old' : ''}">${esc(m.text)}</div>`).join('');
+    },
+    hint(text) {
+      const el = $('coach');
+      el.innerHTML = `<span class="coach-tag">COACH</span> ${esc(text)}`;
+      el.classList.add('show');
+      clearTimeout(coachTimer);
+      coachTimer = setTimeout(() => el.classList.remove('show'), 11000);
+    },
+    banner(text, color) {
+      const el = $('banner');
+      el.textContent = text; el.className = 'show ' + (color || 'teal');
+      bannerT = 2.4;
+    },
+    flash() { flashT = 0.5; $('stage').classList.add('hurt'); },
+    clearMessages() { msgLog.length = 0; $('ticker').innerHTML = ''; $('coach').classList.remove('show'); },
+
+    // ------------------------------------------------ overlays
+    show(html, cls) {
+      const o = $('overlay');
+      $('banner').className = ''; bannerT = 0;
+      o.innerHTML = `<div class="panel ${cls || ''}">${html}</div>`;
+      o.classList.remove('hidden');
+      const sc = o.querySelector('.panel'); if (sc) sc.scrollTop = 0;
+    },
+    hide() { $('overlay').classList.add('hidden'); $('overlay').innerHTML = ''; },
+
+    showTitle() {
+      G.state = 'title';
+      document.body.classList.add('on-title');
+      const F = WR.FLOORS[titleFloor];
+      const mode = WR.MODES[save.mode];
+      const starsTotal = Object.values(save.best).reduce((a, b) => a + b, 0);
+      const locked = titleFloor + 1 > save.unlocked;
+      UI.show(`
+        <div class="title-menu">
+          <div class="menu-row"><span class="lbl">Mode</span>
+            <button class="btn sel" data-act="mode-prev" aria-label="previous mode">◀</button>
+            <span class="val">${mode.label}</span>
+            <button class="btn sel" data-act="mode-next" aria-label="next mode">▶</button>
+            <span class="desc">${save.mode === 'relaxed' ? 'Easy pace: patients wait longer, germs are slower, no hearts to lose.' : 'Classic: 3 care-quality hearts per floor; lose them all and you replay the floor.'}</span>
+          </div>
+          <div class="menu-row"><span class="lbl">Floor</span>
+            <button class="btn sel" data-act="floor-prev" aria-label="previous floor">◀</button>
+            <span class="val">${F.id}. ${esc(F.name)}${locked ? ' 🔒' : ''}</span>
+            <button class="btn sel" data-act="floor-next" aria-label="next floor">▶</button>
+            <span class="desc">${esc(F.dept)} · ${'★'.repeat(save.best[titleFloor] || 0)}${'☆'.repeat(3 - (save.best[titleFloor] || 0))}</span>
+          </div>
+          <div class="menu-actions">
+            <button class="btn primary big" data-act="start"${locked ? ' disabled' : ''}>▶ Start shift</button>
+            <button class="btn" data-act="help">How to play</button>
+          </div>
+          <div class="keys">Enter = start · ←/→ floor · ↑/↓ mode · H = how to play · M = music · N = sound</div>
+          <div class="best">High score <b>${String(save.hiscore).padStart(6, '0')}</b> · Stars <b>${starsTotal}</b> / ${WR.FLOORS.length * 3} · Floors unlocked <b>${save.unlocked}</b> / ${WR.FLOORS.length}</div>
+        </div>`, 'title-panel');
+      WR.Audio.play('title');
+    },
+
+    showHelp() {
+      G.state = 'help';
+      UI.show(`
+        <h2 class="retro">How to play</h2>
+        <p class="lead">You are the nurse on shift. Patients call for care (speech bubbles). Fetch the right item, keep your hands clean, keep germs and clutter under control. When every request on the floor is done, the <b>elevator</b> opens: take it to hand over and go up a floor.</p>
+        <div class="grid2">
+          <div>
+            <h3>Controls</h3>
+            <table class="kpi">
+              <tr><td>Move</td><td><kbd>←↑↓→</kbd> or <kbd>W A S D</kbd></td></tr>
+              <tr><td>Use / pick up / give</td><td>Walk <b>into</b> a counter, sink, bed or elevator</td></tr>
+              <tr><td>Disinfectant fogger</td><td><kbd>Space</kbd> or <kbd>Z</kbd></td></tr>
+              <tr><td>Pause</td><td><kbd>P</kbd> or <kbd>Esc</kbd></td></tr>
+              <tr><td>Music / sound</td><td><kbd>M</kbd> / <kbd>N</kbd></td></tr>
+            </table>
+            <h3>Where things are</h3>
+            <table class="kpi">
+              <tr><td>💊 Medication</td><td>Green <b>RX</b> counter</td></tr>
+              <tr><td>💧 IV fluids</td><td>Blue <b>IV</b> counter</td></tr>
+              <tr><td>🩹 Wound dressing</td><td>Orange <b>WND</b> counter</td></tr>
+              <tr><td>🫁 Oxygen</td><td>Dark-green <b>O2</b> counter</td></tr>
+              <tr><td>🧪 Blood test</td><td>Draw at the bed → purple <b>LAB</b></td></tr>
+              <tr><td>⚡ Code Blue</td><td>Red <b>crash cart</b> → flashing bed</td></tr>
+              <tr><td>🚰 Wash hands</td><td>White <b>sink</b></td></tr>
+              <tr><td>📋 What's open?</td><td>Walk into the wooden <b>nurse station</b></td></tr>
+            </table>
+          </div>
+          <div>
+            <h3>Rules of the ward</h3>
+            <ul>
+              <li><b>Bubble colour = urgency.</b> 🟢 routine · 🟡 urgent · 🔴 critical. The bar under the bed drains; answer before it empties.</li>
+              <li><b>Clean hands.</b> Touching a patient makes your hands "used". Wash before the next one for +50. A germ touch makes them <b>contaminated</b>: treating like that gives the patient an infection (HAI).</li>
+              <li><b>Fogger</b> (Bomberman-style): bursts in a + shape after 2 s. It clears germs, clutter and spills, and never hurts you or patients.</li>
+              <li><b>Clutter</b> blocks corridors and can hide power-ups: ☕ faster · 🧴 extra fogger · ➕ bigger blast · 🧤 15 s germ shield.</li>
+              <li><b>Spills</b> make you slide and slowly breed germs.</li>
+              <li><b>Yellow glow</b> shows where to go next (easy-pace helper).</li>
+            </ul>
+            <h3>Stars per floor</h3>
+            <ul><li>★ Finish the floor</li><li>★ Hand hygiene 80% or better</li><li>★ No deteriorations and no infections</li></ul>
+          </div>
+        </div>
+        <div class="menu-actions"><button class="btn primary" data-act="back">◀ Back (Enter)</button></div>`, 'wide');
+    },
+
+    showIntro() {
+      document.body.classList.remove('on-title');
+      const F = G.floor, mode = WR.MODES[G.mode];
+      UI.clearMessages();
+      UI.show(`
+        <div class="eyebrow retro">Floor ${F.id} of ${WR.FLOORS.length} · ${esc(F.dept)} · ${mode.label} mode</div>
+        <h2 class="retro big-title">${esc(F.name)}</h2>
+        <div class="grid2">
+          <div>
+            <h3>Shift goals</h3>
+            <ul class="goals">
+              <li>Complete <b>${G.director.quota}</b> care requests${F.codeEvents.length ? ` (including <b>${F.codeEvents.length}</b> Code Blue)` : ''}. Then the elevator opens.</li>
+              <li>★ Wash hands before patient contact (80%+)</li>
+              <li>★ No deteriorations, no infections</li>
+            </ul>
+            <h3>New on this floor</h3>
+            <ul>${F.newThings.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+          </div>
+          <div class="tip">
+            <h3>🩺 Real world: ${esc(F.tipTitle)}</h3>
+            <ul>${F.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+          </div>
+        </div>
+        <div class="menu-actions"><button class="btn primary big" data-act="go">▶ Begin shift (Enter)</button></div>`, 'wide');
+      WR.Audio.play(F.music);
+    },
+
+    showReport(r) {
+      const s = r.stats, F = r.floor;
+      const pct = Math.round(r.compliance * 100);
+      const last = G.floorIdx + 1 >= WR.FLOORS.length;
+      const rec = recommendation(r);
+      UI.show(`
+        <div class="eyebrow retro">Handover · Floor ${F.id} · ${esc(F.name)}</div>
+        <h2 class="retro big-title">Shift complete <span class="stars">${'★'.repeat(r.stars)}<span class="dim">${'☆'.repeat(3 - r.stars)}</span></span></h2>
+        <div class="grid2">
+          <table class="kpi">
+            <tr><th>Measure</th><th>Result</th></tr>
+            <tr><td>Care requests met</td><td><b>${s.done}</b> / ${G.director.quota}</td></tr>
+            <tr><td>Deteriorations (transfers)</td><td class="${s.missed ? 'bad' : 'good'}">${s.missed}</td></tr>
+            <tr><td>Infections passed on (HAI)</td><td class="${s.hai ? 'bad' : 'good'}">${s.hai}</td></tr>
+            <tr><td>Hand hygiene compliance</td><td class="${pct >= 80 ? 'good' : 'warn'}">${pct}% <span class="muted">(${s.clean}/${s.contacts} contacts)</span></td></tr>
+            <tr><td>Average response time</td><td>${r.avgResp.toFixed(1)} s</td></tr>
+            <tr><td>Code Blue saves</td><td>${s.codesTotal ? `${s.codesSaved} / ${s.codesTotal}` : 'none this shift'}</td></tr>
+            <tr><td>Germs · clutter · spills cleared</td><td>${s.germs} · ${s.clutter} · ${s.spills}</td></tr>
+            <tr><td>Wrong-item attempts</td><td class="${s.wrong ? 'warn' : ''}">${s.wrong}</td></tr>
+            <tr><td>Floor score (incl. +${r.clearBonus} clear bonus)</td><td><b>${r.floorScore}</b></td></tr>
+            <tr><td>Total score</td><td><b>${r.total}</b></td></tr>
+          </table>
+          <div class="tip sbar">
+            <h3>SBAR handover</h3>
+            <p><b>S</b>ituation: ${esc(F.name)} shift finished in ${fmtTime(r.time)}; ${s.done} of ${G.director.quota} requests met.</p>
+            <p><b>B</b>ackground: ${esc(F.dept)}, ${G.patients.length} beds, ${s.codesTotal ? s.codesTotal + ' Code Blue call(s), ' : ''}${s.contam} germ contact(s).</p>
+            <p><b>A</b>ssessment: hand hygiene ${pct}%, ${s.hai} infection(s), ${s.missed} deterioration(s).</p>
+            <p><b>R</b>ecommendation: ${esc(rec)}</p>
+          </div>
+        </div>
+        <div class="menu-actions">
+          <button class="btn primary big" data-act="next">${last ? '🏁 Finish the game' : '▶ Next floor'} (Enter)</button>
+          <button class="btn" data-act="retry">↻ Replay this floor</button>
+        </div>`, 'wide');
+    },
+
+    showFail(r) {
+      const s = r.stats;
+      UI.show(`
+        <div class="eyebrow retro">Shift review · Floor ${r.floor.id}</div>
+        <h2 class="retro big-title">Care quality ran out</h2>
+        <p class="lead">Your three care-quality hearts are gone. Hearts are lost when a patient deteriorates while waiting or picks up an infection from contaminated hands.</p>
+        <table class="kpi">
+          <tr><td>Care requests met</td><td>${s.done} / ${G.director.quota}</td></tr>
+          <tr><td>Deteriorations</td><td class="bad">${s.missed}</td></tr>
+          <tr><td>Infections (HAI)</td><td class="bad">${s.hai}</td></tr>
+          <tr><td>Hand hygiene</td><td>${Math.round(r.compliance * 100)}%</td></tr>
+        </table>
+        <p class="lead">Recommendation: ${esc(recommendation(r))} You can also switch to <b>Relaxed</b> mode on the title screen.</p>
+        <div class="menu-actions">
+          <button class="btn primary big" data-act="retry">↻ Retry floor (Enter)</button>
+          <button class="btn" data-act="title">Title screen</button>
+        </div>`, 'wide');
+    },
+
+    showComplete() {
+      G.state = 'complete';
+      const total = G.score;
+      const stars = Object.values(save.best).reduce((a, b) => a + b, 0);
+      const ranks = [[0, 'Nursing Student'], [6000, 'Staff Nurse'], [11000, 'Charge Nurse'], [16000, 'Nurse Manager'], [21000, 'Chief Nursing Officer']];
+      const rank = ranks.filter((rk) => total >= rk[0]).pop()[1];
+      UI.show(`
+        <div class="eyebrow retro">All six floors cleared</div>
+        <h2 class="retro big-title">Shift over. Well done!</h2>
+        <table class="kpi">
+          <tr><td>Final score</td><td><b>${total}</b></td></tr>
+          <tr><td>Rank</td><td><b>${rank}</b></td></tr>
+          <tr><td>Stars earned (best per floor)</td><td>${stars} / ${WR.FLOORS.length * 3}</td></tr>
+          <tr><td>High score</td><td>${save.hiscore}</td></tr>
+        </table>
+        <p class="lead">Real hospitals run on the same habits you just practised: clean hands, the right item for the right patient, sickest first, clear corridors and a solid handover.</p>
+        <div class="menu-actions"><button class="btn primary big" data-act="title">▶ Title screen (Enter)</button></div>`, 'wide');
+      WR.Audio.play('title');
+    },
+
+    showPause() {
+      UI.show(`
+        <h2 class="retro big-title">Paused</h2>
+        <p class="lead">Floor ${G.floor.id} · ${esc(G.floor.name)} · ${fmtTime(G.time)} on shift</p>
+        <div class="menu-actions">
+          <button class="btn primary big" data-act="resume">▶ Resume (Enter / P)</button>
+          <button class="btn" data-act="restart">↻ Restart floor</button>
+          <button class="btn" data-act="title">Title screen</button>
+        </div>
+        <div class="keys">Move: arrows / WASD · Fogger: Space · Use: walk into things · M music · N sound</div>`, 'narrow');
+    },
+
+    updateHUD() {
+      const playing = ['play', 'paused', 'intro', 'report', 'fail'].includes(G.state) && G.floor;
+      $('hud').classList.toggle('hidden', !playing);
+      if (!playing) return;
+      const p = G.player, d = G.director, s = G.stats;
+      setHTML($('hudFloor'), `<span class="k">FLOOR ${G.floor.id}</span>${esc(G.floor.name)}`);
+      setHTML($('hudScore'), `<span class="k">SCORE</span>${String(G.score).padStart(6, '0')}`);
+      setHTML($('hudCare'), WR.MODES[G.mode].hearts
+        ? `<span class="k">CARE</span><span class="hearts">${'♥'.repeat(Math.max(0, G.hearts))}<span class="dim">${'♥'.repeat(Math.max(0, 3 - G.hearts))}</span></span>`
+        : `<span class="k">MODE</span>Relaxed`);
+      setHTML($('hudTasks'), `<span class="k">DONE</span>${s.done} / ${d.quota}${s.missed ? ` <span class="bad">· ${s.missed} transferred</span>` : ''}`);
+      let hands;
+      if (p.gloves > 0) hands = `<span class="good-blue">🧤 Gloves ${Math.ceil(p.gloves)}s</span>`;
+      else if (p.hands === 'clean') hands = '<span class="good">🧼 Clean</span>';
+      else if (p.hands === 'used') hands = '<span class="warn">✋ Used: wash</span>';
+      else hands = '<span class="bad">🦠 Contaminated!</span>';
+      setHTML($('hudHands'), `<span class="k">HANDS</span>${hands}`);
+      const c = p.carrying;
+      setHTML($('hudCarry'), `<span class="k">HOLDING</span>${c ? `${WR.ITEMS[c.type].emoji} ${WR.ITEMS[c.type].label}${c.type === 'sample' ? ` · ${Math.ceil(c.t)}s` : ''}` : '<span class="muted">empty hands</span>'}`);
+      setHTML($('hudKit'), `<span class="k">KIT</span>🧴×${G.power.foggers} · ➕${G.power.range} · ☕${G.power.speed}`);
+      $('btnMusic').classList.toggle('off', !WR.Audio.musicOn);
+      $('btnSfx').classList.toggle('off', !WR.Audio.sfxOn);
+    }
+  };
+  WR.UI = UI;
+
+  function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, '0')}`; }
+  function recommendation(r) {
+    const s = r.stats;
+    if (s.hai) return `Wash straight after any germ contact: contaminated hands caused ${s.hai} infection(s).`;
+    if (r.compliance < 0.8) return `Wash between every patient: compliance was ${Math.round(r.compliance * 100)}% (target 80%+).`;
+    if (s.missed) return 'Triage harder: check bubble colours and answer red ones first.';
+    if (s.wrong) return `Check the bubble before you grab: ${s.wrong} wrong-item attempt(s).`;
+    if (s.contam > 2) return 'Use foggers earlier to keep germs away from your path.';
+    return 'Excellent, safe shift. Keep the same habits on the next floor.';
+  }
+
+  // ------------------------------------------------------------------ ACTIONS
+  function act(a) {
+    WR.Audio.unlock();
+    WR.Audio.sfx('select');
+    switch (a) {
+      case 'mode-prev': case 'mode-next': save.mode = save.mode === 'relaxed' ? 'standard' : 'relaxed'; persist(); UI.showTitle(); break;
+      case 'floor-prev': titleFloor = (titleFloor + WR.FLOORS.length - 1) % WR.FLOORS.length; UI.showTitle(); break;
+      case 'floor-next': titleFloor = (titleFloor + 1) % WR.FLOORS.length; UI.showTitle(); break;
+      case 'start':
+        if (titleFloor + 1 > save.unlocked) return;
+        WR.Game.newRun(save.mode, titleFloor); UI.showIntro(); break;
+      case 'help': UI.showHelp(); break;
+      case 'back': UI.showTitle(); break;
+      case 'go': UI.hide(); WR.Input.clear(); WR.Game.beginPlay();
+        UI.msg(`Floor ${G.floor.id}: ${G.floor.name}. Wait for a call bell, then follow the bubbles.`, 'info'); break;
+      case 'next':
+        if (WR.Game.nextFloor()) UI.showIntro(); else UI.showComplete();
+        break;
+      case 'retry': case 'restart': WR.Game.retryFloor(); UI.showIntro(); break;
+      case 'resume': if (WR.Game.pause(false)) { UI.hide(); WR.Audio.play(G.patients.some((p) => p.state === 'code') ? 'code' : G.floor.music); } break;
+      case 'title': WR.Game.prepareTitle(); UI.showTitle(); break;
+      case 'pause': togglePause(); break;
+      case 'music': WR.Audio.setMusic(!WR.Audio.musicOn); save.music = WR.Audio.musicOn; persist(); break;
+      case 'sfx': WR.Audio.setSfx(!WR.Audio.sfxOn); save.sfx = WR.Audio.sfxOn; persist(); break;
+    }
+  }
+  function togglePause() {
+    if (G.state === 'play') { WR.Game.pause(true); UI.showPause(); WR.Input.clear(); }
+    else if (G.state === 'paused') act('resume');
+  }
+  function primary() {
+    const b = document.querySelector('#overlay .btn.primary:not([disabled])');
+    if (b) act(b.dataset.act);
+  }
+
+  // ------------------------------------------------------------------ EVENTS
+  function onKeyDown(e) {
+    WR.Audio.unlock();
+    const code = e.code;
+    const d = KEYDIR[code];
+    if (d || code === 'Space') e.preventDefault();
+    if (e.repeat && !d) return;
+    if (code === 'KeyM') return act('music');
+    if (code === 'KeyN') return act('sfx');
+    if (G.state === 'play') {
+      if (d) { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); held.push(d); if (!e.repeat) tapDir = d; }
+      if (code === 'Space' || code === 'KeyZ') actions.add('fog');
+      if (code === 'KeyP' || code === 'Escape') togglePause();
+      return;
+    }
+    if (G.state === 'paused' && (code === 'KeyP' || code === 'Escape')) return togglePause();
+    if (G.state === 'title') {
+      if (code === 'ArrowLeft' || code === 'KeyA') return act('floor-prev');
+      if (code === 'ArrowRight' || code === 'KeyD') return act('floor-next');
+      if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'KeyW' || code === 'KeyS') return act('mode-next');
+      if (code === 'KeyH') return act('help');
+    }
+    if (G.state === 'help' && (code === 'Escape' || code === 'KeyH')) return act('back');
+    if (code === 'Enter' || code === 'NumpadEnter' || (code === 'Space' && G.state !== 'title')) { e.preventDefault(); primary(); }
+  }
+  function onKeyUp(e) {
+    const d = KEYDIR[e.code];
+    if (d) { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); }
+  }
+
+  function setupTouch() {
+    const pad = $('touch');
+    const show = () => { document.body.classList.add('touch'); resize(); };
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) show();
+    window.addEventListener('touchstart', show, { once: true, passive: true });
+    pad.querySelectorAll('[data-dir]').forEach((b) => {
+      const dir = b.dataset.dir;
+      const down = (e) => { e.preventDefault(); WR.Audio.unlock(); touchDir = dir; tapDir = dir; b.classList.add('on'); };
+      const up = (e) => { e.preventDefault(); if (touchDir === dir) touchDir = null; b.classList.remove('on'); };
+      b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up);
+      b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
+    });
+    $('tFog').addEventListener('pointerdown', (e) => { e.preventDefault(); WR.Audio.unlock(); if (G.state === 'play') actions.add('fog'); else primary(); });
+    $('tPause').addEventListener('pointerdown', (e) => { e.preventDefault(); togglePause(); });
+  }
+
+  // ------------------------------------------------------------------ LAYOUT
+  function resize() {
+    const touch = document.body.classList.contains('touch');
+    const landscape = window.innerWidth > window.innerHeight;
+    const hudH = $('hud').offsetHeight || 40;
+    const botH = touch ? 34 : 70;
+    const side = touch && landscape ? 190 : 0;            // room for the D-pad and FOG button beside the screen
+    const below = touch && !landscape ? 170 : 0;
+    const availW = window.innerWidth - 24 - side * 2;
+    const availH = window.innerHeight - hudH - botH - below - (touch ? 30 : 50);
+    let sc = Math.min(availW / WR.W, availH / WR.H);
+    sc = sc >= 1 ? Math.max(1, Math.floor(sc * 2) / 2) : Math.max(0.5, sc);
+    if (sc >= 2) sc = Math.floor(sc);
+    const w = Math.round(WR.W * sc), h = Math.round(WR.H * sc);
+    const cv = $('game');
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    $('stage').style.width = w + 'px'; $('stage').style.height = h + 'px';
+    document.documentElement.style.setProperty('--stage-w', Math.max(w, 320) + 'px');
+    document.documentElement.style.setProperty('--sc', sc);
+  }
+
+  // ------------------------------------------------------------------ BOOT + LOOP
+  function boot() {
+    WR.bakeSprites();
+    WR.Render.init($('game'));
+    WR.Audio.setMusic(save.music !== false);
+    WR.Audio.setSfx(save.sfx !== false);
+    WR.Game.prepareTitle();
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    document.addEventListener('pointerdown', () => WR.Audio.unlock(), { passive: true });
+    $('overlay').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) act(b.dataset.act); });
+    $('btnMusic').addEventListener('click', () => act('music'));
+    $('btnSfx').addEventListener('click', () => act('sfx'));
+    $('btnPause').addEventListener('click', () => togglePause());
+    document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') togglePause(); });
+    window.addEventListener('blur', () => { WR.Input.clear(); });
+    window.addEventListener('resize', resize);
+    setupTouch();
+    UI.showTitle();
+    resize();
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      WR.Game.update(dt);
+      WR.Render.draw(now / 1000);
+      UI.updateHUD();
+      if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').className = ''; }
+      if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('stage').classList.remove('hurt'); }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})(window.WR);
+
+</script>
+</body>
+</html>
